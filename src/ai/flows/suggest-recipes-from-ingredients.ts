@@ -14,6 +14,7 @@ const SuggestRecipesInputSchema = z.object({
   ingredients: z.array(z.string()).describe('A list of ingredients extracted from the receipt.'),
   additionalIngredients: z.array(z.string()).optional().describe('A list of ingredients that user wants to include'),
   cuisine: z.string().optional().describe('The desired cuisine for the recipes (e.g., Italian, Mexican).'),
+  category: z.string().optional().describe('The desired meal category (e.g., Breakfast, Lunch, Dinner, Snack).'),
 });
 export type SuggestRecipesInput = z.infer<typeof SuggestRecipesInputSchema>;
 
@@ -42,6 +43,9 @@ const prompt = ai.definePrompt({
   prompt: `You are a recipe suggestion expert. Given a list of ingredients, suggest 5 diverse recipes.
 {{#if cuisine}}
 The user has requested recipes from the following cuisine: {{cuisine}}. Please prioritize recipes from this cuisine.
+{{/if}}
+{{#if category}}
+The user has requested recipes for the following meal category: {{category}}. Please prioritize recipes for this meal type.
 {{/if}}
 
 Ingredients:

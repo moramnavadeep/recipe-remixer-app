@@ -15,6 +15,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/u
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { useToast } from '@/hooks/use-toast';
 import { Leaf, Upload, ChefHat, X, Loader2, Plus, Sparkles, AlertCircle, RotateCcw, Clock } from 'lucide-react';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 
 type Ingredient = ExtractIngredientsOutput['ingredients'][0];
 type Recipe = SuggestRecipesOutput['recipes'][0];
@@ -24,6 +25,7 @@ export default function RecipeRemixerPage() {
   const [ingredients, setIngredients] = useState<Ingredient[]>([]);
   const [additionalIngredient, setAdditionalIngredient] = useState('');
   const [cuisine, setCuisine] = useState('');
+  const [category, setCategory] = useState('');
   const [recipes, setRecipes] = useState<Recipe[]>([]);
   const [selectedRecipe, setSelectedRecipe] = useState<Recipe | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -78,7 +80,7 @@ export default function RecipeRemixerPage() {
       try {
         const additional = additionalIngredient.split(',').map(s => s.trim()).filter(Boolean);
         const currentIngredients = ingredients.map(i => i.name);
-        const result = await handleSuggestRecipes(currentIngredients, additional, cuisine);
+        const result = await handleSuggestRecipes(currentIngredients, additional, cuisine, category);
         if (append) {
           setRecipes(prev => [...prev, ...result.recipes]);
         } else {
@@ -113,6 +115,7 @@ export default function RecipeRemixerPage() {
     setError(null);
     setAdditionalIngredient('');
     setCuisine('');
+    setCategory('');
     if (fileInputRef.current) {
       fileInputRef.current.value = '';
     }
@@ -124,24 +127,27 @@ export default function RecipeRemixerPage() {
   }
 
   useEffect(() => {
-    recipes.forEach((recipe, index) => {
-      if (recipe.imageUrl && recipe.imageUrl.startsWith('https://placehold.co') && !processedRecipeNames.current.has(recipe.name)) {
-        processedRecipeNames.current.add(recipe.name);
-        handleGenerateImage(recipe.name).then(result => {
-          if (result) {
-            setRecipes(prev => {
-              const newRecipes = [...prev];
-              // Find the recipe by name to update, as index might be stale
-              const recipeIndexToUpdate = newRecipes.findIndex(r => r.name === recipe.name);
-              if (recipeIndexToUpdate !== -1 && newRecipes[recipeIndexToUpdate].imageUrl?.startsWith('https://placehold.co')) {
-                  newRecipes[recipeIndexToUpdate] = { ...newRecipes[recipeIndexToUpdate], imageUrl: result.imageUrl };
-              }
-              return newRecipes;
-            });
-          }
-        });
-      }
-    });
+    const newRecipes = recipes.filter(recipe => !processedRecipeNames.current.has(recipe.name));
+    if (newRecipes.length > 0) {
+      newRecipes.forEach((recipe) => {
+        if (recipe.imageUrl && recipe.imageUrl.startsWith('https://placehold.co')) {
+          processedRecipeNames.current.add(recipe.name);
+          handleGenerateImage(recipe.name).then(result => {
+            if (result) {
+              setRecipes(prev => {
+                const newRecipes = [...prev];
+                // Find the recipe by name to update, as index might be stale
+                const recipeIndexToUpdate = newRecipes.findIndex(r => r.name === recipe.name);
+                if (recipeIndexToUpdate !== -1 && newRecipes[recipeIndexToUpdate].imageUrl?.startsWith('https://placehold.co')) {
+                    newRecipes[recipeIndexToUpdate] = { ...newRecipes[recipeIndexToUpdate], imageUrl: result.imageUrl };
+                }
+                return newRecipes;
+              });
+            }
+          });
+        }
+      });
+    }
   }, [recipes]);
 
   return (
@@ -247,13 +253,26 @@ export default function RecipeRemixerPage() {
                                 <span className="sr-only">Add Ingredient</span>
                             </Button>
                         </div>
-                        <Input
-                            type="text"
-                            placeholder="Optional: Specify a cuisine (e.g., Italian)"
-                            value={cuisine}
-                            onChange={(e) => setCuisine(e.target.value)}
-                            disabled={isLoading}
-                        />
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                          <Input
+                              type="text"
+                              placeholder="Optional: Specify a cuisine (e.g., Italian)"
+                              value={cuisine}
+                              onChange={(e) => setCuisine(e.target.value)}
+                              disabled={isLoading}
+                          />
+                          <Select onValueChange={setCategory} value={category} disabled={isLoading}>
+                            <SelectTrigger>
+                              <SelectValue placeholder="Optional: Select a category" />
+                            </SelectTrigger>
+                            <SelectContent>
+                              <SelectItem value="Breakfast">Breakfast</SelectItem>
+                              <SelectItem value="Lunch">Lunch</SelectItem>
+                              <SelectItem value="Dinner">Dinner</SelectItem>
+                              <SelectItem value="Snack">Snack</SelectItem>
+                            </SelectContent>
+                          </Select>
+                        </div>
                     </div>
                     <Button onClick={() => onSuggest()} disabled={isSuggesting} className="w-full text-base py-6">
                         {isSuggesting ? <Loader2 className="mr-2 h-5 w-5 animate-spin" /> : <ChefHat className="mr-2 h-5 w-5" />}
