@@ -24,9 +24,9 @@ const RecipeSchema = z.object({
 });
 
 const SuggestRecipesOutputSchema = z.object({
-  recipesByCuisine: z
-    .record(z.string(), z.array(RecipeSchema))
-    .describe('An object where keys are cuisine types (e.g., "Italian", "Mexican") and values are arrays of suggested recipes for that cuisine.'),
+  recipes: z
+    .array(RecipeSchema)
+    .describe('A list of 5 diverse recipes.'),
 });
 export type SuggestRecipesOutput = z.infer<typeof SuggestRecipesOutputSchema>;
 
@@ -38,7 +38,7 @@ const prompt = ai.definePrompt({
   name: 'suggestRecipesPrompt',
   input: {schema: SuggestRecipesInputSchema},
   output: {schema: SuggestRecipesOutputSchema},
-  prompt: `You are a recipe suggestion expert. Given a list of ingredients, suggest 3 recipes categorized by cuisine.
+  prompt: `You are a recipe suggestion expert. Given a list of ingredients, suggest 5 diverse recipes.
 
 Ingredients:
 {{#each ingredients}}- {{this}}\n{{/each}}
@@ -47,7 +47,7 @@ Additional Ingredients:
 {{#each additionalIngredients}}- {{this}}\n{{/each}}
 {{/if}}
 
-Suggest a diverse list of recipes categorized by cuisine (e.g., Italian, Mexican, Indian). For each recipe, provide the name, ingredients, and instructions. For the imageUrl, provide a relevant URL or leave it empty.
+For each recipe, provide the name, ingredients, and instructions. For the imageUrl, provide a relevant URL or leave it empty.
 Format the output as a JSON object that matches the schema.
 `,
 });
@@ -62,16 +62,14 @@ const suggestRecipesFlow = ai.defineFlow(
     const {output} = await prompt(input);
 
     if (!output) {
-        return { recipesByCuisine: {} };
+        return { recipes: [] };
     }
 
     // Add placeholder images to recipes that don't have one
-    for (const cuisine in output.recipesByCuisine) {
-        output.recipesByCuisine[cuisine] = output.recipesByCuisine[cuisine].map(recipe => ({
-            ...recipe,
-            imageUrl: recipe.imageUrl || `https://placehold.co/600x400.png`
-        }));
-    }
+    output.recipes = output.recipes.map(recipe => ({
+        ...recipe,
+        imageUrl: recipe.imageUrl || `https://placehold.co/600x400.png`
+    }));
 
     return output;
   }
