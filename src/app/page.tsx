@@ -3,6 +3,7 @@
 import { useState, useTransition, ChangeEvent, useRef } from 'react';
 import Image from 'next/image';
 import { handleExtractIngredients, handleSuggestRecipes } from '@/app/actions';
+import type { ExtractIngredientsOutput } from '@/ai/flows/extract-ingredients-from-receipt';
 import type { SuggestRecipesOutput } from '@/ai/flows/suggest-recipes-from-ingredients';
 
 import { Button } from '@/components/ui/button';
@@ -10,16 +11,17 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Card, CardContent, CardHeader, CardTitle, CardFooter } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from '@/components/ui/dialog';
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { useToast } from '@/hooks/use-toast';
-import { Leaf, Upload, ChefHat, X, Loader2, Plus, Sparkles, AlertCircle, RotateCcw } from 'lucide-react';
+import { Leaf, Upload, ChefHat, X, Loader2, Plus, Sparkles, AlertCircle, RotateCcw, Clock } from 'lucide-react';
 
+type Ingredient = ExtractIngredientsOutput['ingredients'][0];
 type Recipe = SuggestRecipesOutput['recipes'][0];
 
 export default function RecipeRemixerPage() {
   const [imagePreview, setImagePreview] = useState<string | null>(null);
-  const [ingredients, setIngredients] = useState<string[]>([]);
+  const [ingredients, setIngredients] = useState<Ingredient[]>([]);
   const [additionalIngredient, setAdditionalIngredient] = useState('');
   const [recipes, setRecipes] = useState<Recipe[]>([]);
   const [selectedRecipe, setSelectedRecipe] = useState<Recipe | null>(null);
@@ -72,7 +74,8 @@ export default function RecipeRemixerPage() {
     startSuggestTransition(async () => {
       try {
         const additional = additionalIngredient.split(',').map(s => s.trim()).filter(Boolean);
-        const result = await handleSuggestRecipes(ingredients, additional);
+        const currentIngredients = ingredients.map(i => i.name);
+        const result = await handleSuggestRecipes(currentIngredients, additional);
         setRecipes(result.recipes);
       } catch (e: any) {
         setError(e.message || 'An unknown error occurred during recipe suggestion.');
@@ -87,7 +90,11 @@ export default function RecipeRemixerPage() {
   const handleAddIngredient = () => {
     const newIngredients = additionalIngredient.split(',').map(s => s.trim()).filter(Boolean);
     if (newIngredients.length > 0) {
-      setIngredients(prev => [...prev, ...newIngredients.filter(item => !prev.includes(item))]);
+      const existingNames = ingredients.map(i => i.name);
+      const ingredientsToAdd = newIngredients
+        .filter(item => !existingNames.includes(item))
+        .map(name => ({ name }));
+      setIngredients(prev => [...prev, ...ingredientsToAdd]);
       setAdditionalIngredient('');
     }
   };
@@ -180,7 +187,15 @@ export default function RecipeRemixerPage() {
                     <div className="flex flex-wrap gap-2 p-4 border rounded-lg bg-secondary min-h-[4rem]">
                         {ingredients.map((ingredient, index) => (
                             <Badge key={index} variant="default" className="text-base py-1 pl-3 pr-1 bg-primary/10 text-primary-foreground border-primary/20 hover:bg-primary/20">
-                                {ingredient}
+                                <span className="flex items-center gap-2">
+                                  {ingredient.name}
+                                  {ingredient.shelfLife && (
+                                    <span className="flex items-center gap-1 text-xs opacity-80">
+                                      <Clock className="h-3 w-3" />
+                                      {ingredient.shelfLife}
+                                    </span>
+                                  )}
+                                </span>
                                 <button onClick={() => removeIngredient(index)} className="ml-2 rounded-full hover:bg-black/20 p-0.5">
                                   <X className="h-3 w-3" />
                                 </button>
@@ -239,7 +254,7 @@ export default function RecipeRemixerPage() {
             <DialogTitle className="font-headline text-3xl mb-4">{selectedRecipe?.name}</DialogTitle>
           </DialogHeader>
           {selectedRecipe && (
-            <div className="text-sm text-muted-foreground">
+            <div className="text-sm">
               <Image src={selectedRecipe.imageUrl || "https://placehold.co/600x400.png"} alt={selectedRecipe.name} width={600} height={400} className="rounded-lg object-cover w-full h-64 mb-6" data-ai-hint={getRecipeImageHint(selectedRecipe.name)}/>
               <div className="grid grid-cols-1 md:grid-cols-2 gap-6 text-foreground">
                 <div>

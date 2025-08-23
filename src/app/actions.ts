@@ -2,6 +2,7 @@
 
 import { extractIngredients, type ExtractIngredientsInput } from '@/ai/flows/extract-ingredients-from-receipt';
 import { suggestRecipes, type SuggestRecipesInput } from '@/ai/flows/suggest-recipes-from-ingredients';
+import type { SuggestRecipesOutput } from '@/ai/flows/suggest-recipes-from-ingredients';
 
 export async function handleExtractIngredients(receiptDataUri: string) {
   if (!receiptDataUri || !receiptDataUri.startsWith('data:image/')) {
@@ -17,7 +18,7 @@ export async function handleExtractIngredients(receiptDataUri: string) {
   }
 }
 
-export async function handleSuggestRecipes(ingredients: string[], additionalIngredients: string[]) {
+export async function handleSuggestRecipes(ingredients: SuggestRecipesOutput['recipes'][0]['ingredients'], additionalIngredients: string[]) {
   if (!ingredients || ingredients.length === 0) {
     throw new Error('No ingredients provided.');
   }

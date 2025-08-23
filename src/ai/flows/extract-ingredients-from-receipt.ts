@@ -21,9 +21,14 @@ const ExtractIngredientsInputSchema = z.object({
 });
 export type ExtractIngredientsInput = z.infer<typeof ExtractIngredientsInputSchema>;
 
+const IngredientSchema = z.object({
+  name: z.string().describe('The name of the ingredient.'),
+  shelfLife: z.string().optional().describe('The typical shelf life of the ingredient if it is a fruit or vegetable (e.g., "5-7 days").'),
+});
+
 const ExtractIngredientsOutputSchema = z.object({
   ingredients: z
-    .array(z.string())
+    .array(IngredientSchema)
     .describe('A list of ingredients extracted from the receipt.'),
 });
 export type ExtractIngredientsOutput = z.infer<typeof ExtractIngredientsOutputSchema>;
@@ -39,6 +44,7 @@ const extractIngredientsPrompt = ai.definePrompt({
   prompt: `You are a helpful AI assistant that extracts ingredients from a grocery receipt image.
 
   Analyze the receipt image and extract all the ingredients mentioned.
+  For each ingredient that is a fruit or vegetable, provide its typical shelf life.
   Return a list of the ingredients.
 
   Receipt Image: {{media url=receiptDataUri}}
