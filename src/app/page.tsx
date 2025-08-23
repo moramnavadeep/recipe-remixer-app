@@ -97,8 +97,8 @@ export default function RecipeRemixerPage() {
     });
   };
 
-  const removeIngredient = (indexToRemove: number) => {
-    setIngredients(prev => prev.filter((_, index) => index !== indexToRemove));
+  const removeIngredient = (ingredientName: string) => {
+    setIngredients(prev => prev.filter((i) => i.name !== ingredientName));
   };
   
   const handleAddIngredient = () => {
@@ -148,10 +148,18 @@ export default function RecipeRemixerPage() {
 
   const onSpoilageCheck = () => {
     if (!spoilageCheck.ingredient || !spoilageCheck.image) return;
+    const ingredientToRemove = spoilageCheck.ingredient;
     startSpoilageCheckTransition(async () => {
       try {
-        const result = await handleDetectSpoilage(spoilageCheck.ingredient!.name, spoilageCheck.image!);
+        const result = await handleDetectSpoilage(ingredientToRemove!.name, spoilageCheck.image!);
         setSpoilageCheck(prev => ({ ...prev, result, error: null }));
+        if (result.isSpoiled) {
+          removeIngredient(ingredientToRemove.name);
+          toast({
+            title: "Ingredient Removed",
+            description: `${ingredientToRemove.name} was marked as spoiled and removed from your list.`,
+          });
+        }
       } catch (e: any) {
         setSpoilageCheck(prev => ({ ...prev, result: null, error: e.message || 'An unknown error occurred.' }));
       }
@@ -269,7 +277,7 @@ export default function RecipeRemixerPage() {
                                     </button>
                                   )}
                                 </span>
-                                <button onClick={() => removeIngredient(index)} className="ml-2 rounded-full hover:bg-black/20 p-0.5">
+                                <button onClick={() => removeIngredient(ingredient.name)} className="ml-2 rounded-full hover:bg-black/20 p-0.5">
                                   <X className="h-3 w-3" />
                                 </button>
                             </Badge>
