@@ -125,14 +125,17 @@ export default function RecipeRemixerPage() {
           if (result) {
             setRecipes(prev => {
               const newRecipes = [...prev];
-              newRecipes[index].imageUrl = result.imageUrl;
+              // Ensure we are not modifying an old state
+              if (newRecipes[index] && newRecipes[index].imageUrl?.startsWith('https://placehold.co')) {
+                  newRecipes[index] = { ...newRecipes[index], imageUrl: result.imageUrl };
+              }
               return newRecipes;
             });
           }
         });
       }
     });
-  }, [recipes]);
+  }, [recipes.length]);
 
   return (
     <div className="flex flex-col min-h-screen bg-background text-foreground font-body">
