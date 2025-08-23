@@ -237,22 +237,24 @@ export default function RecipeRemixerPage() {
         <DialogContent className="max-w-2xl">
           <DialogHeader>
             <DialogTitle className="font-headline text-3xl mb-4">{selectedRecipe?.name}</DialogTitle>
-            <DialogDescription>
-              <Image src={selectedRecipe?.imageUrl || "https://placehold.co/600x400.png"} alt={selectedRecipe?.name || 'recipe'} width={600} height={400} className="rounded-lg object-cover w-full h-64 mb-6" data-ai-hint={selectedRecipe ? getRecipeImageHint(selectedRecipe.name) : 'food'}/>
+          </DialogHeader>
+          {selectedRecipe && (
+            <div className="text-sm text-muted-foreground">
+              <Image src={selectedRecipe.imageUrl || "https://placehold.co/600x400.png"} alt={selectedRecipe.name} width={600} height={400} className="rounded-lg object-cover w-full h-64 mb-6" data-ai-hint={getRecipeImageHint(selectedRecipe.name)}/>
               <div className="grid grid-cols-1 md:grid-cols-2 gap-6 text-foreground">
                 <div>
                   <h3 className="font-bold text-lg mb-2 border-b pb-2">Ingredients</h3>
                   <ul className="list-disc list-inside space-y-1">
-                    {selectedRecipe?.ingredients.map((ing, i) => <li key={i}>{ing}</li>)}
+                    {selectedRecipe.ingredients.map((ing, i) => <li key={i}>{ing}</li>)}
                   </ul>
                 </div>
                 <div>
                   <h3 className="font-bold text-lg mb-2 border-b pb-2">Instructions</h3>
-                  <p className="whitespace-pre-wrap text-sm leading-relaxed">{selectedRecipe?.instructions}</p>
+                  <p className="whitespace-pre-wrap text-sm leading-relaxed">{selectedRecipe.instructions}</p>
                 </div>
               </div>
-            </DialogDescription>
-          </DialogHeader>
+            </div>
+          )}
         </DialogContent>
       </Dialog>
     </div>
