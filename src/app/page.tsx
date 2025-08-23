@@ -190,7 +190,7 @@ export default function RecipeRemixerPage() {
                 <CardContent className="space-y-6">
                     <div className="flex flex-wrap gap-2 p-4 border rounded-lg bg-secondary min-h-[4rem]">
                         {ingredients.map((ingredient, index) => (
-                            <Badge key={index} variant="default" className="text-base py-1 pl-3 pr-1 bg-primary/10 text-primary-foreground border-primary/20 hover:bg-primary/20">
+                            <Badge key={index} variant="secondary" className="text-base py-1 pl-3 pr-1">
                                 <span className="flex items-center gap-2">
                                   {ingredient.name}
                                   {ingredient.shelfLife && (
