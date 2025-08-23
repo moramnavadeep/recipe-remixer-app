@@ -1,8 +1,8 @@
 'use client';
 
-import { useState, useTransition, ChangeEvent, useRef } from 'react';
+import { useState, useTransition, ChangeEvent, useRef, useEffect } from 'react';
 import Image from 'next/image';
-import { handleExtractIngredients, handleSuggestRecipes } from '@/app/actions';
+import { handleExtractIngredients, handleSuggestRecipes, handleGenerateImage } from '@/app/actions';
 import type { ExtractIngredientsOutput } from '@/ai/flows/extract-ingredients-from-receipt';
 import type { SuggestRecipesOutput } from '@/ai/flows/suggest-recipes-from-ingredients';
 
@@ -117,6 +117,22 @@ export default function RecipeRemixerPage() {
   const getRecipeImageHint = (name: string) => {
     return name.split(' ').slice(0, 2).join(' ').toLowerCase();
   }
+
+  useEffect(() => {
+    recipes.forEach((recipe, index) => {
+      if (recipe.imageUrl && recipe.imageUrl.startsWith('https://placehold.co')) {
+        handleGenerateImage(recipe.name).then(result => {
+          if (result) {
+            setRecipes(prev => {
+              const newRecipes = [...prev];
+              newRecipes[index].imageUrl = result.imageUrl;
+              return newRecipes;
+            });
+          }
+        });
+      }
+    });
+  }, [recipes]);
 
   return (
     <div className="flex flex-col min-h-screen bg-background text-foreground font-body">
@@ -264,7 +280,7 @@ export default function RecipeRemixerPage() {
             <DialogTitle className="font-headline text-3xl mb-4">{selectedRecipe?.name}</DialogTitle>
           </DialogHeader>
           {selectedRecipe && (
-            <div className="text-sm">
+            <div>
               <Image src={selectedRecipe.imageUrl || "https://placehold.co/600x400.png"} alt={selectedRecipe.name} width={600} height={400} className="rounded-lg object-cover w-full h-64 mb-6" data-ai-hint={getRecipeImageHint(selectedRecipe.name)}/>
               <div className="grid grid-cols-1 md:grid-cols-2 gap-6 text-foreground">
                 <div>

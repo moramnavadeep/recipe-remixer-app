@@ -2,6 +2,7 @@
 
 import { extractIngredients, type ExtractIngredientsInput } from '@/ai/flows/extract-ingredients-from-receipt';
 import { suggestRecipes, type SuggestRecipesInput } from '@/ai/flows/suggest-recipes-from-ingredients';
+import { generateRecipeImage, type GenerateRecipeImageInput } from '@/ai/flows/generate-recipe-image';
 
 export async function handleExtractIngredients(receiptDataUri: string) {
   if (!receiptDataUri || !receiptDataUri.startsWith('data:image/')) {
@@ -28,5 +29,20 @@ export async function handleSuggestRecipes(ingredients: string[], additionalIngr
   } catch (error) {
     console.error('Error suggesting recipes:', error);
     throw new Error('Failed to generate recipe suggestions. The AI may be experiencing high load. Please try again in a moment.');
+  }
+}
+
+export async function handleGenerateImage(recipeName: string) {
+  if (!recipeName) {
+    throw new Error('No recipe name provided.');
+  }
+  const input: GenerateRecipeImageInput = recipeName;
+  try {
+    const output = await generateRecipeImage(input);
+    return output;
+  } catch (error) {
+    console.error('Error generating image:', error);
+    // Return null instead of throwing an error to not break the UI for a single image failure.
+    return null;
   }
 }
