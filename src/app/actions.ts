@@ -18,11 +18,11 @@ export async function handleExtractIngredients(receiptDataUri: string) {
   }
 }
 
-export async function handleSuggestRecipes(ingredients: string[], additionalIngredients: string[]) {
+export async function handleSuggestRecipes(ingredients: string[], additionalIngredients: string[], cuisine: string) {
   if (!ingredients || ingredients.length === 0) {
     throw new Error('No ingredients provided.');
   }
-  const input: SuggestRecipesInput = { ingredients, additionalIngredients };
+  const input: SuggestRecipesInput = { ingredients, additionalIngredients, cuisine };
   try {
     const output = await suggestRecipes(input);
     return output;

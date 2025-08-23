@@ -13,6 +13,7 @@ import {z} from 'genkit';
 const SuggestRecipesInputSchema = z.object({
   ingredients: z.array(z.string()).describe('A list of ingredients extracted from the receipt.'),
   additionalIngredients: z.array(z.string()).optional().describe('A list of ingredients that user wants to include'),
+  cuisine: z.string().optional().describe('The desired cuisine for the recipes (e.g., Italian, Mexican).'),
 });
 export type SuggestRecipesInput = z.infer<typeof SuggestRecipesInputSchema>;
 
@@ -26,7 +27,7 @@ const RecipeSchema = z.object({
 const SuggestRecipesOutputSchema = z.object({
   recipes: z
     .array(RecipeSchema)
-    .describe('A list of 3 diverse recipes.'),
+    .describe('A list of 5 diverse recipes.'),
 });
 export type SuggestRecipesOutput = z.infer<typeof SuggestRecipesOutputSchema>;
 
@@ -38,7 +39,10 @@ const prompt = ai.definePrompt({
   name: 'suggestRecipesPrompt',
   input: {schema: SuggestRecipesInputSchema},
   output: {schema: SuggestRecipesOutputSchema},
-  prompt: `You are a recipe suggestion expert. Given a list of ingredients, suggest 3 diverse recipes.
+  prompt: `You are a recipe suggestion expert. Given a list of ingredients, suggest 5 diverse recipes.
+{{#if cuisine}}
+The user has requested recipes from the following cuisine: {{cuisine}}. Please prioritize recipes from this cuisine.
+{{/if}}
 
 Ingredients:
 {{#each ingredients}}- {{this}}\n{{/each}}

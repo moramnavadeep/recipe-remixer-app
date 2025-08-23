@@ -23,6 +23,7 @@ export default function RecipeRemixerPage() {
   const [imagePreview, setImagePreview] = useState<string | null>(null);
   const [ingredients, setIngredients] = useState<Ingredient[]>([]);
   const [additionalIngredient, setAdditionalIngredient] = useState('');
+  const [cuisine, setCuisine] = useState('');
   const [recipes, setRecipes] = useState<Recipe[]>([]);
   const [selectedRecipe, setSelectedRecipe] = useState<Recipe | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -33,6 +34,7 @@ export default function RecipeRemixerPage() {
 
   const { toast } = useToast();
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const processedRecipeNames = useRef(new Set<string>());
 
   const handleFileChange = (event: ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0];
@@ -47,6 +49,7 @@ export default function RecipeRemixerPage() {
         setIngredients([]);
         setRecipes([]);
         setError(null);
+        processedRecipeNames.current.clear();
       };
       reader.readAsDataURL(file);
     }
@@ -75,7 +78,7 @@ export default function RecipeRemixerPage() {
       try {
         const additional = additionalIngredient.split(',').map(s => s.trim()).filter(Boolean);
         const currentIngredients = ingredients.map(i => i.name);
-        const result = await handleSuggestRecipes(currentIngredients, additional);
+        const result = await handleSuggestRecipes(currentIngredients, additional, cuisine);
         if (append) {
           setRecipes(prev => [...prev, ...result.recipes]);
         } else {
@@ -109,9 +112,11 @@ export default function RecipeRemixerPage() {
     setRecipes([]);
     setError(null);
     setAdditionalIngredient('');
+    setCuisine('');
     if (fileInputRef.current) {
       fileInputRef.current.value = '';
     }
+    processedRecipeNames.current.clear();
   };
   
   const getRecipeImageHint = (name: string) => {
@@ -120,14 +125,16 @@ export default function RecipeRemixerPage() {
 
   useEffect(() => {
     recipes.forEach((recipe, index) => {
-      if (recipe.imageUrl && recipe.imageUrl.startsWith('https://placehold.co')) {
+      if (recipe.imageUrl && recipe.imageUrl.startsWith('https://placehold.co') && !processedRecipeNames.current.has(recipe.name)) {
+        processedRecipeNames.current.add(recipe.name);
         handleGenerateImage(recipe.name).then(result => {
           if (result) {
             setRecipes(prev => {
               const newRecipes = [...prev];
-              // Ensure we are not modifying an old state
-              if (newRecipes[index] && newRecipes[index].imageUrl?.startsWith('https://placehold.co')) {
-                  newRecipes[index] = { ...newRecipes[index], imageUrl: result.imageUrl };
+              // Find the recipe by name to update, as index might be stale
+              const recipeIndexToUpdate = newRecipes.findIndex(r => r.name === recipe.name);
+              if (recipeIndexToUpdate !== -1 && newRecipes[recipeIndexToUpdate].imageUrl?.startsWith('https://placehold.co')) {
+                  newRecipes[recipeIndexToUpdate] = { ...newRecipes[recipeIndexToUpdate], imageUrl: result.imageUrl };
               }
               return newRecipes;
             });
@@ -135,7 +142,7 @@ export default function RecipeRemixerPage() {
         });
       }
     });
-  }, [recipes.length]);
+  }, [recipes]);
 
   return (
     <div className="flex flex-col min-h-screen bg-background text-foreground font-body">
@@ -225,19 +232,28 @@ export default function RecipeRemixerPage() {
                             </Badge>
                         ))}
                     </div>
-                    <div className="flex items-center gap-2">
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                        <div className="flex items-center gap-2">
+                            <Input
+                                type="text"
+                                placeholder="Add more items (e.g., olive oil, salt)"
+                                value={additionalIngredient}
+                                onChange={(e) => setAdditionalIngredient(e.target.value)}
+                                onKeyDown={(e) => e.key === 'Enter' && handleAddIngredient()}
+                                disabled={isLoading}
+                            />
+                            <Button onClick={handleAddIngredient} disabled={isLoading || !additionalIngredient} variant="outline" size="icon">
+                                <Plus className="h-4 w-4" />
+                                <span className="sr-only">Add Ingredient</span>
+                            </Button>
+                        </div>
                         <Input
                             type="text"
-                            placeholder="Add more items (e.g., olive oil, salt)"
-                            value={additionalIngredient}
-                            onChange={(e) => setAdditionalIngredient(e.target.value)}
-                            onKeyDown={(e) => e.key === 'Enter' && handleAddIngredient()}
+                            placeholder="Optional: Specify a cuisine (e.g., Italian)"
+                            value={cuisine}
+                            onChange={(e) => setCuisine(e.target.value)}
                             disabled={isLoading}
                         />
-                        <Button onClick={handleAddIngredient} disabled={isLoading || !additionalIngredient} variant="outline" size="icon">
-                            <Plus className="h-4 w-4" />
-                            <span className="sr-only">Add</span>
-                        </Button>
                     </div>
                     <Button onClick={() => onSuggest()} disabled={isSuggesting} className="w-full text-base py-6">
                         {isSuggesting ? <Loader2 className="mr-2 h-5 w-5 animate-spin" /> : <ChefHat className="mr-2 h-5 w-5" />}
