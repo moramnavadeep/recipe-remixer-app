@@ -20,7 +20,7 @@ const RecipeSchema = z.object({
   name: z.string().describe('The name of the recipe.'),
   ingredients: z.array(z.string()).describe('The list of ingredients required for the recipe.'),
   instructions: z.string().describe('The instructions to prepare the recipe.'),
-  imageUrl: z.string().optional().describe('URL of the recipe image.'),
+  imageUrl: z.string().optional().describe('URL of an image for the recipe.'),
 });
 
 const SuggestRecipesOutputSchema = z.object({
@@ -47,7 +47,7 @@ Additional Ingredients:
 {{#each additionalIngredients}}- {{this}}\n{{/each}}
 {{/if}}
 
-For each recipe, provide the name, ingredients, and instructions. For the imageUrl, provide a relevant URL or leave it empty.
+For each recipe, provide the name, ingredients, instructions, and a relevant image URL.
 Format the output as a JSON object that matches the schema.
 `,
 });
