@@ -38,9 +38,7 @@ const prompt = ai.definePrompt({
   name: 'suggestRecipesPrompt',
   input: {schema: SuggestRecipesInputSchema},
   output: {schema: SuggestRecipesOutputSchema},
-  prompt: `You are a recipe suggestion expert. Given a list of ingredients, you will suggest at least 20 recipes that the user can make, categorized by country/cuisine.
-
-Prioritize recipes that utilize as many of the user's ingredients as possible, especially ingredients that are likely to spoil soon.
+  prompt: `You are a recipe suggestion expert. Given a list of ingredients, suggest recipes categorized by cuisine.
 
 Ingredients:
 {{#each ingredients}}- {{this}}\n{{/each}}
@@ -49,7 +47,7 @@ Additional Ingredients:
 {{#each additionalIngredients}}- {{this}}\n{{/each}}
 {{/if}}
 
-Suggest at least 20 diverse recipes, categorized by cuisine (e.g., Italian, Mexican, Indian). For each recipe, provide the name, ingredients, instructions, and an image URL (if available).
+Suggest a diverse list of recipes categorized by cuisine (e.g., Italian, Mexican, Indian). For each recipe, provide the name, ingredients, and instructions. For the imageUrl, provide a relevant URL or leave it empty.
 Format the output as a JSON object that matches the schema.
 `,
 });
@@ -62,6 +60,19 @@ const suggestRecipesFlow = ai.defineFlow(
   },
   async input => {
     const {output} = await prompt(input);
-    return output!;
+
+    if (!output) {
+        return { recipesByCuisine: {} };
+    }
+
+    // Add placeholder images to recipes that don't have one
+    for (const cuisine in output.recipesByCuisine) {
+        output.recipesByCuisine[cuisine] = output.recipesByCuisine[cuisine].map(recipe => ({
+            ...recipe,
+            imageUrl: recipe.imageUrl || `https://placehold.co/600x400.png`
+        }));
+    }
+
+    return output;
   }
 );

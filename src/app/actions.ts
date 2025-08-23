@@ -2,7 +2,6 @@
 
 import { extractIngredients, type ExtractIngredientsInput } from '@/ai/flows/extract-ingredients-from-receipt';
 import { suggestRecipes, type SuggestRecipesInput } from '@/ai/flows/suggest-recipes-from-ingredients';
-import type { SuggestRecipesOutput } from '@/ai/flows/suggest-recipes-from-ingredients';
 
 export async function handleExtractIngredients(receiptDataUri: string) {
   if (!receiptDataUri || !receiptDataUri.startsWith('data:image/')) {
@@ -25,13 +24,6 @@ export async function handleSuggestRecipes(ingredients: string[], additionalIngr
   const input: SuggestRecipesInput = { ingredients, additionalIngredients };
   try {
     const output = await suggestRecipes(input);
-    // Add placeholder images to recipes that don't have one
-    for (const cuisine in output.recipesByCuisine) {
-      output.recipesByCuisine[cuisine] = output.recipesByCuisine[cuisine].map(recipe => ({
-        ...recipe,
-        imageUrl: recipe.imageUrl || `https://placehold.co/600x400.png`
-      }));
-    }
     return output;
   } catch (error) {
     console.error('Error suggesting recipes:', error);
