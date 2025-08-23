@@ -38,7 +38,7 @@ const detectSpoiledVegetableFlow = ai.defineFlow(
     outputSchema: DetectSpoiledVegetableOutputSchema,
   },
   async input => {
-    const {output} = await prompt(input);
+    const {output} = await prompt(input, { model: 'googleai/gemini-2.0-flash' });
     return output!;
   }
 );
