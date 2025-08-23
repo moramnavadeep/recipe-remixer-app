@@ -38,7 +38,7 @@ const prompt = ai.definePrompt({
   name: 'suggestRecipesPrompt',
   input: {schema: SuggestRecipesInputSchema},
   output: {schema: SuggestRecipesOutputSchema},
-  prompt: `You are a recipe suggestion expert. Given a list of ingredients, suggest recipes categorized by cuisine.
+  prompt: `You are a recipe suggestion expert. Given a list of ingredients, suggest 3 recipes categorized by cuisine.
 
 Ingredients:
 {{#each ingredients}}- {{this}}\n{{/each}}
