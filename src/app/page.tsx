@@ -107,7 +107,7 @@ export default function RecipeRemixerPage() {
       const existingNames = ingredients.map(i => i.name);
       const ingredientsToAdd = newIngredients
         .filter(item => !existingNames.includes(item))
-        .map(name => ({ name }));
+        .map(name => ({ name, quantity: 1 }));
       setIngredients(prev => [...prev, ...ingredientsToAdd]);
       setAdditionalIngredient('');
     }
@@ -148,16 +148,24 @@ export default function RecipeRemixerPage() {
 
   const onSpoilageCheck = () => {
     if (!spoilageCheck.ingredient || !spoilageCheck.image) return;
-    const ingredientToRemove = spoilageCheck.ingredient;
+    const ingredientToUpdate = spoilageCheck.ingredient;
     startSpoilageCheckTransition(async () => {
       try {
-        const result = await handleDetectSpoilage(ingredientToRemove!.name, spoilageCheck.image!);
+        const result = await handleDetectSpoilage(ingredientToUpdate!.name, spoilageCheck.image!);
         setSpoilageCheck(prev => ({ ...prev, result, error: null }));
         if (result.isSpoiled) {
-          removeIngredient(ingredientToRemove.name);
+          setIngredients(prev => {
+            const updatedIngredients = prev.map(ing => {
+              if (ing.name === ingredientToUpdate.name) {
+                return { ...ing, quantity: ing.quantity - 1 };
+              }
+              return ing;
+            }).filter(ing => ing.quantity > 0);
+            return updatedIngredients;
+          });
           toast({
-            title: "Ingredient Removed",
-            description: `${ingredientToRemove.name} was marked as spoiled and removed from your list.`,
+            title: "Ingredient Updated",
+            description: `One ${ingredientToUpdate.name} was marked as spoiled. Quantity updated.`,
           });
         }
       } catch (e: any) {
@@ -265,13 +273,14 @@ export default function RecipeRemixerPage() {
                             <Badge key={index} variant="secondary" className="text-base py-1 pl-3 pr-1 text-secondary-foreground bg-white">
                                 <span className="flex items-center gap-2">
                                   {ingredient.name}
+                                  {ingredient.quantity > 1 && <span className="text-xs font-bold">x{ingredient.quantity}</span>}
                                   {ingredient.shelfLife && (
                                     <span className="flex items-center gap-1 text-xs opacity-80">
                                       <Clock className="h-3 w-3" />
                                       {ingredient.shelfLife}
                                     </span>
                                   )}
-                                  {ingredient.shelfLife && (
+                                  {(ingredient.shelfLife || ingredient.name.toLowerCase().includes('lettuce') || ingredient.name.toLowerCase().includes('tomato')) && (
                                     <button onClick={() => setSpoilageCheck({ ingredient, image: null, result: null, error: null })} className="ml-1 rounded-full hover:bg-black/20 p-0.5">
                                       <Microscope className="h-3 w-3" />
                                     </button>

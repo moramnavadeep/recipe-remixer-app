@@ -27,8 +27,9 @@ const extractIngredientsPrompt = ai.definePrompt({
   prompt: `You are a helpful AI assistant that extracts ingredients from a grocery receipt image.
 
   Analyze the receipt image and extract all the ingredients mentioned.
+  For each ingredient, identify its quantity from the receipt.
   For each ingredient that is a fruit or vegetable, provide its typical shelf life.
-  Return a list of the ingredients.
+  Return a list of the ingredients with their quantities.
 
   Receipt Image: {{media url=receiptDataUri}}
   `, /* overall prompt */
