@@ -69,14 +69,18 @@ export default function RecipeRemixerPage() {
     });
   };
 
-  const onSuggest = () => {
+  const onSuggest = (append = false) => {
     setError(null);
     startSuggestTransition(async () => {
       try {
         const additional = additionalIngredient.split(',').map(s => s.trim()).filter(Boolean);
         const currentIngredients = ingredients.map(i => i.name);
         const result = await handleSuggestRecipes(currentIngredients, additional);
-        setRecipes(result.recipes);
+        if (append) {
+          setRecipes(prev => [...prev, ...result.recipes]);
+        } else {
+          setRecipes(result.recipes);
+        }
       } catch (e: any) {
         setError(e.message || 'An unknown error occurred during recipe suggestion.');
       }
@@ -216,7 +220,7 @@ export default function RecipeRemixerPage() {
                             <span className="sr-only">Add</span>
                         </Button>
                     </div>
-                    <Button onClick={onSuggest} disabled={isSuggesting} className="w-full text-base py-6">
+                    <Button onClick={() => onSuggest()} disabled={isSuggesting} className="w-full text-base py-6">
                         {isSuggesting ? <Loader2 className="mr-2 h-5 w-5 animate-spin" /> : <ChefHat className="mr-2 h-5 w-5" />}
                         {isSuggesting ? 'Generating Recipes...' : 'Suggest Recipes'}
                     </Button>
@@ -241,6 +245,12 @@ export default function RecipeRemixerPage() {
                         </CardFooter>
                     </Card>
                   ))}
+                </div>
+                <div className="mt-8 text-center">
+                    <Button onClick={() => onSuggest(true)} disabled={isSuggesting} variant="outline" className="text-base py-6">
+                        {isSuggesting ? <Loader2 className="mr-2 h-5 w-5 animate-spin" /> : <Plus className="mr-2 h-5 w-5" />}
+                        {isSuggesting ? 'Getting More...' : 'Suggest More Recipes'}
+                    </Button>
                 </div>
             </div>
           )}
