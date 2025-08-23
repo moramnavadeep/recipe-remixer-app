@@ -13,17 +13,19 @@ import { Card, CardContent, CardHeader, CardTitle, CardFooter } from '@/componen
 import { Badge } from '@/components/ui/badge';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { useToast } from '@/hooks/use-toast';
 import { Leaf, Upload, ChefHat, X, Loader2, Plus, Sparkles, AlertCircle, RotateCcw, Clock } from 'lucide-react';
 
 type Ingredient = ExtractIngredientsOutput['ingredients'][0];
-type Recipe = SuggestRecipesOutput['recipes'][0];
+type Recipe = SuggestRecipesOutput['recipesByCuisine'][string][0];
+type RecipesByCuisine = SuggestRecipesOutput['recipesByCuisine'];
 
 export default function RecipeRemixerPage() {
   const [imagePreview, setImagePreview] = useState<string | null>(null);
   const [ingredients, setIngredients] = useState<Ingredient[]>([]);
   const [additionalIngredient, setAdditionalIngredient] = useState('');
-  const [recipes, setRecipes] = useState<Recipe[]>([]);
+  const [recipesByCuisine, setRecipesByCuisine] = useState<RecipesByCuisine>({});
   const [selectedRecipe, setSelectedRecipe] = useState<Recipe | null>(null);
   const [error, setError] = useState<string | null>(null);
   
@@ -45,7 +47,7 @@ export default function RecipeRemixerPage() {
       reader.onloadend = () => {
         setImagePreview(reader.result as string);
         setIngredients([]);
-        setRecipes([]);
+        setRecipesByCuisine({});
         setError(null);
       };
       reader.readAsDataURL(file);
@@ -76,7 +78,7 @@ export default function RecipeRemixerPage() {
         const additional = additionalIngredient.split(',').map(s => s.trim()).filter(Boolean);
         const currentIngredients = ingredients.map(i => i.name);
         const result = await handleSuggestRecipes(currentIngredients, additional);
-        setRecipes(result.recipes);
+        setRecipesByCuisine(result.recipesByCuisine);
       } catch (e: any) {
         setError(e.message || 'An unknown error occurred during recipe suggestion.');
       }
@@ -102,7 +104,7 @@ export default function RecipeRemixerPage() {
   const startOver = () => {
     setImagePreview(null);
     setIngredients([]);
-    setRecipes([]);
+    setRecipesByCuisine({});
     setError(null);
     setAdditionalIngredient('');
     if (fileInputRef.current) {
@@ -113,6 +115,8 @@ export default function RecipeRemixerPage() {
   const getRecipeImageHint = (name: string) => {
     return name.split(' ').slice(0, 2).join(' ').toLowerCase();
   }
+  
+  const recipeCuisines = Object.keys(recipesByCuisine);
 
   return (
     <div className="flex flex-col min-h-screen bg-background text-foreground font-body">
@@ -123,7 +127,7 @@ export default function RecipeRemixerPage() {
               <Leaf className="h-8 w-8 text-primary" />
               <h1 className="text-2xl font-bold tracking-tight font-headline">Recipe Remixer</h1>
             </div>
-            {(imagePreview || recipes.length > 0) && (
+            {(imagePreview || recipeCuisines.length > 0) && (
                 <Button variant="ghost" size="sm" onClick={startOver}>
                     <RotateCcw className="mr-2 h-4 w-4" /> Start Over
                 </Button>
@@ -178,7 +182,7 @@ export default function RecipeRemixerPage() {
             </Card>
           )}
 
-          {ingredients.length > 0 && recipes.length === 0 && (
+          {ingredients.length > 0 && recipeCuisines.length === 0 && (
             <Card className="shadow-lg">
                 <CardHeader>
                     <CardTitle className="font-headline text-2xl">Extracted & Added Ingredients</CardTitle>
@@ -224,24 +228,35 @@ export default function RecipeRemixerPage() {
             </Card>
           )}
 
-          {recipes.length > 0 && (
+          {recipeCuisines.length > 0 && (
             <div className="w-full">
                 <h2 className="text-3xl font-bold text-center mb-8 font-headline">Bon Appétit!</h2>
-                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-                    {recipes.map((recipe, index) => (
-                        <Card key={index} className="flex flex-col overflow-hidden shadow-lg hover:shadow-xl transition-shadow duration-300">
-                            <CardHeader className="p-0">
-                                <Image src={recipe.imageUrl || "https://placehold.co/600x400.png"} alt={recipe.name} width={600} height={400} className="object-cover w-full h-48" data-ai-hint={getRecipeImageHint(recipe.name)} />
-                            </CardHeader>
-                            <CardContent className="p-4 flex-grow">
-                                <CardTitle className="font-headline text-xl">{recipe.name}</CardTitle>
-                            </CardContent>
-                            <CardFooter className="p-4 pt-0">
-                                <Button onClick={() => setSelectedRecipe(recipe)} className="w-full">View Recipe</Button>
-                            </CardFooter>
-                        </Card>
+                <Tabs defaultValue={recipeCuisines[0]} className="w-full">
+                  <TabsList className="grid w-full grid-cols-3">
+                    {recipeCuisines.map((cuisine) => (
+                      <TabsTrigger key={cuisine} value={cuisine}>{cuisine}</TabsTrigger>
                     ))}
-                </div>
+                  </TabsList>
+                  {recipeCuisines.map((cuisine) => (
+                    <TabsContent key={cuisine} value={cuisine}>
+                      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 mt-6">
+                        {recipesByCuisine[cuisine].map((recipe, index) => (
+                          <Card key={`${cuisine}-${index}`} className="flex flex-col overflow-hidden shadow-lg hover:shadow-xl transition-shadow duration-300">
+                              <CardHeader className="p-0">
+                                  <Image src={recipe.imageUrl || "https://placehold.co/600x400.png"} alt={recipe.name} width={600} height={400} className="object-cover w-full h-48" data-ai-hint={getRecipeImageHint(recipe.name)} />
+                              </CardHeader>
+                              <CardContent className="p-4 flex-grow">
+                                  <CardTitle className="font-headline text-xl">{recipe.name}</CardTitle>
+                              </CardContent>
+                              <CardFooter className="p-4 pt-0">
+                                  <Button onClick={() => setSelectedRecipe(recipe)} className="w-full">View Recipe</Button>
+                              </CardFooter>
+                          </Card>
+                        ))}
+                      </div>
+                    </TabsContent>
+                  ))}
+                </Tabs>
             </div>
           )}
 

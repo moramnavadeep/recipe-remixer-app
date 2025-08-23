@@ -24,7 +24,9 @@ const RecipeSchema = z.object({
 });
 
 const SuggestRecipesOutputSchema = z.object({
-  recipes: z.array(RecipeSchema).describe('A list of suggested recipes.'),
+  recipesByCuisine: z
+    .record(z.string(), z.array(RecipeSchema))
+    .describe('An object where keys are cuisine types (e.g., "Italian", "Mexican") and values are arrays of suggested recipes for that cuisine.'),
 });
 export type SuggestRecipesOutput = z.infer<typeof SuggestRecipesOutputSchema>;
 
@@ -36,7 +38,7 @@ const prompt = ai.definePrompt({
   name: 'suggestRecipesPrompt',
   input: {schema: SuggestRecipesInputSchema},
   output: {schema: SuggestRecipesOutputSchema},
-  prompt: `You are a recipe suggestion expert. Given a list of ingredients, you will suggest 3 recipes that the user can make.
+  prompt: `You are a recipe suggestion expert. Given a list of ingredients, you will suggest at least 20 recipes that the user can make, categorized by country/cuisine.
 
 Prioritize recipes that utilize as many of the user's ingredients as possible, especially ingredients that are likely to spoil soon.
 
@@ -47,9 +49,9 @@ Additional Ingredients:
 {{#each additionalIngredients}}- {{this}}\n{{/each}}
 {{/if}}
 
-Suggest 3 diverse recipes, providing the name, ingredients, instructions, and an image URL (if available) for each.
+Suggest at least 20 diverse recipes, categorized by cuisine (e.g., Italian, Mexican, Indian). For each recipe, provide the name, ingredients, instructions, and an image URL (if available).
 Format the output as a JSON object that matches the schema.
-`, 
+`,
 });
 
 const suggestRecipesFlow = ai.defineFlow(
