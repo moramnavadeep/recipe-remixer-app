@@ -26,7 +26,7 @@ const RecipeSchema = z.object({
 const SuggestRecipesOutputSchema = z.object({
   recipes: z
     .array(RecipeSchema)
-    .describe('A list of 5 diverse recipes.'),
+    .describe('A list of 3 diverse recipes.'),
 });
 export type SuggestRecipesOutput = z.infer<typeof SuggestRecipesOutputSchema>;
 
@@ -38,7 +38,7 @@ const prompt = ai.definePrompt({
   name: 'suggestRecipesPrompt',
   input: {schema: SuggestRecipesInputSchema},
   output: {schema: SuggestRecipesOutputSchema},
-  prompt: `You are a recipe suggestion expert. Given a list of ingredients, suggest 5 diverse recipes.
+  prompt: `You are a recipe suggestion expert. Given a list of ingredients, suggest 3 diverse recipes.
 
 Ingredients:
 {{#each ingredients}}- {{this}}\n{{/each}}
