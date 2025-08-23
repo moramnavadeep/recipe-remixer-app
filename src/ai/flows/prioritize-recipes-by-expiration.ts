@@ -3,39 +3,15 @@
  * @fileOverview This file contains a Genkit flow that prioritizes recipe suggestions based on ingredients that are likely to expire soon.
  *
  * - prioritizeRecipesByExpiration - A function that takes a list of recipes and ingredients with expiration dates and returns a prioritized list of recipes.
- * - PrioritizeRecipesByExpirationInput - The input type for the prioritizeRecipesByExpiration function.
- * - PrioritizeRecipesByExpirationOutput - The return type for the prioritizeRecipesByExpiration function.
  */
 
 import {ai} from '@/ai/genkit';
-import {z} from 'genkit';
-
-const IngredientSchema = z.object({
-  name: z.string().describe('The name of the ingredient.'),
-  expirationDate: z.string().describe('The expiration date of the ingredient in ISO 8601 format (YYYY-MM-DD).'),
-});
-
-const RecipeSchema = z.object({
-  name: z.string().describe('The name of the recipe.'),
-  ingredients: z.array(z.string()).describe('A list of ingredient names required for the recipe.'),
-  instructions: z.string().describe('Instructions for the recipe.'),
-  imageUrl: z.string().optional().describe('URL of the recipe image.'),
-});
-
-const PrioritizeRecipesByExpirationInputSchema = z.object({
-  recipes: z.array(RecipeSchema).describe('A list of recipe suggestions.'),
-  ingredients: z.array(IngredientSchema).describe('A list of ingredients with their expiration dates.'),
-});
-
-export type PrioritizeRecipesByExpirationInput = z.infer<typeof PrioritizeRecipesByExpirationInputSchema>;
-
-const PrioritizedRecipeSchema = RecipeSchema.extend({
-  priorityScore: z.number().describe('A score indicating the priority of the recipe based on expiring ingredients.'),
-});
-
-const PrioritizeRecipesByExpirationOutputSchema = z.array(PrioritizedRecipeSchema).describe('A prioritized list of recipes with priority scores.');
-
-export type PrioritizeRecipesByExpirationOutput = z.infer<typeof PrioritizeRecipesByExpirationOutputSchema>;
+import {
+    PrioritizeRecipesByExpirationInput,
+    PrioritizeRecipesByExpirationInputSchema,
+    PrioritizeRecipesByExpirationOutput,
+    PrioritizeRecipesByExpirationOutputSchema
+} from '@/ai/types/prioritize-recipes-by-expiration';
 
 
 export async function prioritizeRecipesByExpiration(input: PrioritizeRecipesByExpirationInput): Promise<PrioritizeRecipesByExpirationOutput> {

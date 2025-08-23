@@ -5,33 +5,16 @@
  * It takes an image of a receipt as input and returns a list of ingredients.
  * The file exports:
  *   - extractIngredients - The main function to call to extract ingredients from a receipt image.
- *   - ExtractIngredientsInput - The input type for the extractIngredients function.
- *   - ExtractIngredientsOutput - The output type for the extractIngredients function.
  */
 
 import {ai} from '@/ai/genkit';
-import {z} from 'genkit';
+import {
+    ExtractIngredientsInput, 
+    ExtractIngredientsInputSchema, 
+    ExtractIngredientsOutput, 
+    ExtractIngredientsOutputSchema
+} from '@/ai/types/extract-ingredients-from-receipt';
 
-const ExtractIngredientsInputSchema = z.object({
-  receiptDataUri: z
-    .string()
-    .describe(
-      'A photo of a grocery receipt, as a data URI that must include a MIME type and use Base64 encoding. Expected format: \'data:<mimetype>;base64,<encoded_data>\'.' /* data uri */
-    ),
-});
-export type ExtractIngredientsInput = z.infer<typeof ExtractIngredientsInputSchema>;
-
-const IngredientSchema = z.object({
-  name: z.string().describe('The name of the ingredient.'),
-  shelfLife: z.string().optional().describe('The typical shelf life of the ingredient if it is a fruit or vegetable (e.g., "5-7 days").'),
-});
-
-const ExtractIngredientsOutputSchema = z.object({
-  ingredients: z
-    .array(IngredientSchema)
-    .describe('A list of ingredients extracted from the receipt.'),
-});
-export type ExtractIngredientsOutput = z.infer<typeof ExtractIngredientsOutputSchema>;
 
 export async function extractIngredients(input: ExtractIngredientsInput): Promise<ExtractIngredientsOutput> {
   return extractIngredientsFlow(input);

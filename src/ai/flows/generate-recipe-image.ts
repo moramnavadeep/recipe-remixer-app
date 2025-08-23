@@ -3,20 +3,16 @@
  * @fileOverview A flow to generate an image for a recipe.
  *
  * - generateRecipeImage - A function that generates an image based on a recipe name.
- * - GenerateRecipeImageInput - The input type for the generateRecipeImage function.
- * - GenerateRecipeImageOutput - The return type for the generateRecipeImage function.
  */
 
 import {ai} from '@/ai/genkit';
-import {z} from 'genkit';
+import {
+    GenerateRecipeImageInput,
+    GenerateRecipeImageInputSchema,
+    GenerateRecipeImageOutput,
+    GenerateRecipeImageOutputSchema
+} from '@/ai/types/generate-recipe-image';
 
-const GenerateRecipeImageInputSchema = z.string();
-export type GenerateRecipeImageInput = z.infer<typeof GenerateRecipeImageInputSchema>;
-
-const GenerateRecipeImageOutputSchema = z.object({
-    imageUrl: z.string().describe('URL of the generated image.'),
-});
-export type GenerateRecipeImageOutput = z.infer<typeof GenerateRecipeImageOutputSchema>;
 
 export async function generateRecipeImage(recipeName: GenerateRecipeImageInput): Promise<GenerateRecipeImageOutput> {
   return generateRecipeImageFlow(recipeName);

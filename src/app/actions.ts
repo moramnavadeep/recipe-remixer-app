@@ -1,8 +1,13 @@
 'use server';
 
-import { extractIngredients, type ExtractIngredientsInput } from '@/ai/flows/extract-ingredients-from-receipt';
-import { suggestRecipes, type SuggestRecipesInput } from '@/ai/flows/suggest-recipes-from-ingredients';
-import { generateRecipeImage, type GenerateRecipeImageInput } from '@/ai/flows/generate-recipe-image';
+import { extractIngredients } from '@/ai/flows/extract-ingredients-from-receipt';
+import { suggestRecipes } from '@/ai/flows/suggest-recipes-from-ingredients';
+import { generateRecipeImage } from '@/ai/flows/generate-recipe-image';
+import { detectSpoiledVegetable } from '@/ai/flows/detect-spoiled-vegetable';
+import type { ExtractIngredientsInput } from '@/ai/types/extract-ingredients-from-receipt';
+import type { SuggestRecipesInput } from '@/ai/types/suggest-recipes-from-ingredients';
+import type { GenerateRecipeImageInput } from '@/ai/types/generate-recipe-image';
+import type { DetectSpoiledVegetableInput } from '@/ai/types/detect-spoiled-vegetable';
 
 export async function handleExtractIngredients(receiptDataUri: string) {
   if (!receiptDataUri || !receiptDataUri.startsWith('data:image/')) {
@@ -44,5 +49,19 @@ export async function handleGenerateImage(recipeName: string) {
     console.error('Error generating image:', error);
     // Return null instead of throwing an error to not break the UI for a single image failure.
     return null;
+  }
+}
+
+export async function handleDetectSpoilage(vegetableName: string, vegetableImageUri: string) {
+  if (!vegetableName || !vegetableImageUri) {
+    throw new Error('Vegetable name and image are required.');
+  }
+  const input: DetectSpoiledVegetableInput = { vegetableName, vegetableImageUri };
+  try {
+    const output = await detectSpoiledVegetable(input);
+    return output;
+  } catch (error) {
+    console.error('Error detecting spoilage:', error);
+    throw new Error('Failed to analyze vegetable. The AI may be experiencing high load. Please try again in a moment.');
   }
 }

@@ -2,9 +2,13 @@
 
 import { useState, useTransition, ChangeEvent, useRef, useEffect } from 'react';
 import Image from 'next/image';
-import { handleExtractIngredients, handleSuggestRecipes, handleGenerateImage } from '@/app/actions';
-import type { ExtractIngredientsOutput } from '@/ai/flows/extract-ingredients-from-receipt';
-import type { SuggestRecipesOutput } from '@/ai/flows/suggest-recipes-from-ingredients';
+import { handleExtractIngredients, handleSuggestRecipes, handleGenerateImage, handleDetectSpoilage } from '@/app/actions';
+import { useToast } from '@/hooks/use-toast';
+import { Leaf, Upload, ChefHat, X, Loader2, Plus, Sparkles, AlertCircle, RotateCcw, Clock, Microscope } from 'lucide-react';
+
+import type { ExtractIngredientsOutput } from '@/ai/types/extract-ingredients-from-receipt';
+import type { SuggestRecipesOutput } from '@/ai/types/suggest-recipes-from-ingredients';
+import type { DetectSpoiledVegetableOutput } from '@/ai/types/detect-spoiled-vegetable';
 
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -13,8 +17,6 @@ import { Card, CardContent, CardHeader, CardTitle, CardFooter } from '@/componen
 import { Badge } from '@/components/ui/badge';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
-import { useToast } from '@/hooks/use-toast';
-import { Leaf, Upload, ChefHat, X, Loader2, Plus, Sparkles, AlertCircle, RotateCcw, Clock } from 'lucide-react';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 
 type Ingredient = ExtractIngredientsOutput['ingredients'][0];
@@ -29,14 +31,17 @@ export default function RecipeRemixerPage() {
   const [recipes, setRecipes] = useState<Recipe[]>([]);
   const [selectedRecipe, setSelectedRecipe] = useState<Recipe | null>(null);
   const [error, setError] = useState<string | null>(null);
-  
+
   const [isExtracting, startExtractTransition] = useTransition();
   const [isSuggesting, startSuggestTransition] = useTransition();
+  const [isCheckingSpoilage, startSpoilageCheckTransition] = useTransition();
   const isLoading = isExtracting || isSuggesting;
 
   const { toast } = useToast();
   const fileInputRef = useRef<HTMLInputElement>(null);
   const processedRecipeNames = useRef(new Set<string>());
+  
+  const [spoilageCheck, setSpoilageCheck] = useState<{ ingredient: Ingredient | null, image: string | null, result: DetectSpoiledVegetableOutput | null, error: string | null }>({ ingredient: null, image: null, result: null, error: null });
 
   const handleFileChange = (event: ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0];
@@ -125,6 +130,33 @@ export default function RecipeRemixerPage() {
   const getRecipeImageHint = (name: string) => {
     return name.split(' ').slice(0, 2).join(' ').toLowerCase();
   }
+
+  const handleSpoilageFileChange = (event: ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+    if (file) {
+      if (!file.type.startsWith('image/')) {
+        toast({ variant: 'destructive', title: 'Invalid File Type', description: 'Please upload an image file.' });
+        return;
+      }
+      const reader = new FileReader();
+      reader.onloadend = () => {
+        setSpoilageCheck(prev => ({ ...prev, image: reader.result as string, result: null, error: null }));
+      };
+      reader.readAsDataURL(file);
+    }
+  };
+
+  const onSpoilageCheck = () => {
+    if (!spoilageCheck.ingredient || !spoilageCheck.image) return;
+    startSpoilageCheckTransition(async () => {
+      try {
+        const result = await handleDetectSpoilage(spoilageCheck.ingredient!.name, spoilageCheck.image!);
+        setSpoilageCheck(prev => ({ ...prev, result, error: null }));
+      } catch (e: any) {
+        setSpoilageCheck(prev => ({ ...prev, result: null, error: e.message || 'An unknown error occurred.' }));
+      }
+    });
+  };
 
   useEffect(() => {
     const newRecipes = recipes.filter(recipe => !processedRecipeNames.current.has(recipe.name));
@@ -231,6 +263,11 @@ export default function RecipeRemixerPage() {
                                       {ingredient.shelfLife}
                                     </span>
                                   )}
+                                  {ingredient.shelfLife && (
+                                    <button onClick={() => setSpoilageCheck({ ingredient, image: null, result: null, error: null })} className="ml-1 rounded-full hover:bg-black/20 p-0.5">
+                                      <Microscope className="h-3 w-3" />
+                                    </button>
+                                  )}
                                 </span>
                                 <button onClick={() => removeIngredient(index)} className="ml-2 rounded-full hover:bg-black/20 p-0.5">
                                   <X className="h-3 w-3" />
@@ -334,6 +371,55 @@ export default function RecipeRemixerPage() {
               </div>
             </div>
           )}
+        </DialogContent>
+      </Dialog>
+      
+      <Dialog open={!!spoilageCheck.ingredient} onOpenChange={(open) => !open && setSpoilageCheck({ ingredient: null, image: null, result: null, error: null })}>
+        <DialogContent className="max-w-md">
+            <DialogHeader>
+                <DialogTitle className="font-headline text-2xl">Check Freshness: {spoilageCheck.ingredient?.name}</DialogTitle>
+            </DialogHeader>
+            <div className="space-y-4">
+                {!spoilageCheck.image && (
+                    <Label htmlFor="spoilage-upload" className="flex flex-col items-center justify-center w-full h-48 border-2 border-dashed rounded-lg cursor-pointer bg-secondary hover:bg-muted transition-colors">
+                        <div className="flex flex-col items-center justify-center pt-5 pb-6">
+                            <Upload className="w-8 h-8 mb-3 text-muted-foreground" />
+                            <p className="mb-1 text-sm text-muted-foreground"><span className="font-semibold">Click to upload image</span></p>
+                            <p className="text-xs text-muted-foreground">PNG, JPG, or WEBP</p>
+                        </div>
+                        <Input id="spoilage-upload" type="file" className="hidden" onChange={handleSpoilageFileChange} accept="image/png, image/jpeg, image/webp" />
+                    </Label>
+                )}
+                {spoilageCheck.image && (
+                    <div className="flex flex-col items-center gap-4">
+                        <Image src={spoilageCheck.image} alt={`Image of ${spoilageCheck.ingredient?.name}`} width={200} height={200} className="rounded-lg object-contain max-h-48 w-auto border" />
+                        <Button onClick={onSpoilageCheck} disabled={isCheckingSpoilage} className="w-full">
+                            {isCheckingSpoilage ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Microscope className="mr-2 h-4 w-4" />}
+                            {isCheckingSpoilage ? 'Analyzing...' : 'Check Freshness'}
+                        </Button>
+                    </div>
+                )}
+                {spoilageCheck.error && (
+                    <Alert variant="destructive">
+                        <AlertCircle className="h-4 w-4" />
+                        <AlertTitle>Analysis Failed</AlertTitle>
+                        <AlertDescription>{spoilageCheck.error}</AlertDescription>
+                    </Alert>
+                )}
+                {spoilageCheck.result && (
+                    <Card className={spoilageCheck.result.isSpoiled ? "border-destructive bg-destructive/10" : "border-green-500 bg-green-500/10"}>
+                        <CardHeader>
+                            <CardTitle className={`flex items-center gap-2 ${spoilageCheck.result.isSpoiled ? "text-destructive" : "text-green-700"}`}>
+                                {spoilageCheck.result.isSpoiled ? 'Likely Spoiled' : 'Looks Fresh'}
+                            </CardTitle>
+                        </CardHeader>
+                        <CardContent className="space-y-2">
+                            <p><span className="font-semibold">Reason:</span> {spoilageCheck.result.reason}</p>
+                            <p><span className="font-semibold">Confidence:</span> {Math.round(spoilageCheck.result.confidence * 100)}%</p>
+                        </CardContent>
+                    </Card>
+                )}
+            </div>
         </DialogContent>
       </Dialog>
     </div>

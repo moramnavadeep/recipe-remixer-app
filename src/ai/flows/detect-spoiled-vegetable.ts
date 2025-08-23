@@ -1,0 +1,44 @@
+'use server';
+/**
+ * @fileOverview A flow to detect if a vegetable is spoiled from an image.
+ *
+ * - detectSpoiledVegetable - A function that analyzes a vegetable's image to check for spoilage.
+ */
+
+import {ai} from '@/ai/genkit';
+import {
+    DetectSpoiledVegetableInput, 
+    DetectSpoiledVegetableInputSchema, 
+    DetectSpoiledVegetableOutput, 
+    DetectSpoiledVegetableOutputSchema
+} from '@/ai/types/detect-spoiled-vegetable';
+
+
+export async function detectSpoiledVegetable(input: DetectSpoiledVegetableInput): Promise<DetectSpoiledVegetableOutput> {
+  return detectSpoiledVegetableFlow(input);
+}
+
+const prompt = ai.definePrompt({
+  name: 'detectSpoiledVegetablePrompt',
+  input: {schema: DetectSpoiledVegetableInputSchema},
+  output: {schema: DetectSpoiledVegetableOutputSchema},
+  prompt: `You are a food safety expert with a specialization in identifying spoiled produce.
+  Analyze the image of the vegetable and determine if it is spoiled.
+  Provide a clear "yes" or "no" determination for whether it's spoiled, a brief reason for your assessment, and a confidence score between 0 and 1.
+  
+  Vegetable Name: {{{vegetableName}}}
+  Image: {{media url=vegetableImageUri}}
+  `,
+});
+
+const detectSpoiledVegetableFlow = ai.defineFlow(
+  {
+    name: 'detectSpoiledVegetableFlow',
+    inputSchema: DetectSpoiledVegetableInputSchema,
+    outputSchema: DetectSpoiledVegetableOutputSchema,
+  },
+  async input => {
+    const {output} = await prompt(input);
+    return output!;
+  }
+);
