@@ -148,10 +148,11 @@ export default function RecipeRemixerPage() {
 
   const onSpoilageCheck = () => {
     if (!spoilageCheck.ingredient || !spoilageCheck.image) return;
-    const ingredientToUpdate = spoilageCheck.ingredient;
     startSpoilageCheckTransition(async () => {
       try {
-        const result = await handleDetectSpoilage(ingredientToUpdate!.name, spoilageCheck.image!);
+        const ingredientToUpdate = spoilageCheck.ingredient!;
+        const imageUri = spoilageCheck.image!;
+        const result = await handleDetectSpoilage(ingredientToUpdate.name, imageUri);
         setSpoilageCheck(prev => ({ ...prev, result, error: null }));
         if (result.isSpoiled) {
           setIngredients(prev => {
