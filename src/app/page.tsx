@@ -113,11 +113,11 @@ export default function RecipeRemixerPage() {
       fileInputRef.current.value = '';
     }
   };
-
+  
   const getRecipeImageHint = (name: string) => {
     return name.split(' ').slice(0, 2).join(' ').toLowerCase();
   }
-  
+
   return (
     <div className="flex flex-col min-h-screen bg-background text-foreground font-body">
       <header className="border-b">
@@ -190,7 +190,7 @@ export default function RecipeRemixerPage() {
                 <CardContent className="space-y-6">
                     <div className="flex flex-wrap gap-2 p-4 border rounded-lg bg-secondary min-h-[4rem]">
                         {ingredients.map((ingredient, index) => (
-                            <Badge key={index} variant="secondary" className="text-base py-1 pl-3 pr-1 text-secondary-foreground bg-secondary/80">
+                            <Badge key={index} variant="secondary" className="text-base py-1 pl-3 pr-1 text-secondary-foreground bg-white">
                                 <span className="flex items-center gap-2">
                                   {ingredient.name}
                                   {ingredient.shelfLife && (
@@ -275,7 +275,7 @@ export default function RecipeRemixerPage() {
                 </div>
                 <div>
                   <h3 className="font-bold text-lg mb-2 border-b pb-2">Instructions</h3>
-                  <p className="whitespace-pre-wrap text-sm leading-relaxed">{selectedRecipe.instructions}</p>
+                  <div className="whitespace-pre-wrap text-sm leading-relaxed">{selectedRecipe.instructions}</div>
                 </div>
               </div>
             </div>

@@ -47,7 +47,7 @@ Additional Ingredients:
 {{#each additionalIngredients}}- {{this}}\n{{/each}}
 {{/if}}
 
-For each recipe, provide the name, ingredients, instructions, and a relevant image URL.
+For each recipe, provide the name, ingredients, and instructions.
 Format the output as a JSON object that matches the schema.
 `,
 });
