@@ -1,3 +1,260 @@
-export default function Home() {
-  return <></>;
+'use client';
+
+import { useState, useTransition, ChangeEvent, useRef } from 'react';
+import Image from 'next/image';
+import { handleExtractIngredients, handleSuggestRecipes } from '@/app/actions';
+import type { SuggestRecipesOutput } from '@/ai/flows/suggest-recipes-from-ingredients';
+
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import { Card, CardContent, CardHeader, CardTitle, CardFooter } from '@/components/ui/card';
+import { Badge } from '@/components/ui/badge';
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from '@/components/ui/dialog';
+import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
+import { useToast } from '@/hooks/use-toast';
+import { Leaf, Upload, ChefHat, X, Loader2, Plus, Sparkles, AlertCircle, RotateCcw } from 'lucide-react';
+
+type Recipe = SuggestRecipesOutput['recipes'][0];
+
+export default function RecipeRemixerPage() {
+  const [imagePreview, setImagePreview] = useState<string | null>(null);
+  const [ingredients, setIngredients] = useState<string[]>([]);
+  const [additionalIngredient, setAdditionalIngredient] = useState('');
+  const [recipes, setRecipes] = useState<Recipe[]>([]);
+  const [selectedRecipe, setSelectedRecipe] = useState<Recipe | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  
+  const [isExtracting, startExtractTransition] = useTransition();
+  const [isSuggesting, startSuggestTransition] = useTransition();
+  const isLoading = isExtracting || isSuggesting;
+
+  const { toast } = useToast();
+  const fileInputRef = useRef<HTMLInputElement>(null);
+
+  const handleFileChange = (event: ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+    if (file) {
+      if (!file.type.startsWith('image/')) {
+        toast({ variant: 'destructive', title: 'Invalid File Type', description: 'Please upload an image file.' });
+        return;
+      }
+      const reader = new FileReader();
+      reader.onloadend = () => {
+        setImagePreview(reader.result as string);
+        setIngredients([]);
+        setRecipes([]);
+        setError(null);
+      };
+      reader.readAsDataURL(file);
+    }
+  };
+
+  const onExtract = () => {
+    if (!imagePreview) return;
+    setError(null);
+    startExtractTransition(async () => {
+      try {
+        const result = await handleExtractIngredients(imagePreview);
+        if (result.ingredients.length === 0) {
+            setError("No ingredients found in the receipt. Please try a clearer image.");
+        } else {
+            setIngredients(result.ingredients);
+        }
+      } catch (e: any) {
+        setError(e.message || 'An unknown error occurred during ingredient extraction.');
+      }
+    });
+  };
+
+  const onSuggest = () => {
+    setError(null);
+    startSuggestTransition(async () => {
+      try {
+        const additional = additionalIngredient.split(',').map(s => s.trim()).filter(Boolean);
+        const result = await handleSuggestRecipes(ingredients, additional);
+        setRecipes(result.recipes);
+      } catch (e: any) {
+        setError(e.message || 'An unknown error occurred during recipe suggestion.');
+      }
+    });
+  };
+
+  const removeIngredient = (indexToRemove: number) => {
+    setIngredients(prev => prev.filter((_, index) => index !== indexToRemove));
+  };
+  
+  const handleAddIngredient = () => {
+    const newIngredients = additionalIngredient.split(',').map(s => s.trim()).filter(Boolean);
+    if (newIngredients.length > 0) {
+      setIngredients(prev => [...prev, ...newIngredients.filter(item => !prev.includes(item))]);
+      setAdditionalIngredient('');
+    }
+  };
+
+  const startOver = () => {
+    setImagePreview(null);
+    setIngredients([]);
+    setRecipes([]);
+    setError(null);
+    setAdditionalIngredient('');
+    if (fileInputRef.current) {
+      fileInputRef.current.value = '';
+    }
+  };
+
+  const getRecipeImageHint = (name: string) => {
+    return name.split(' ').slice(0, 2).join(' ').toLowerCase();
+  }
+
+  return (
+    <div className="flex flex-col min-h-screen bg-background text-foreground font-body">
+      <header className="border-b">
+        <div className="container mx-auto px-4 sm:px-6 lg:px-8">
+          <div className="flex items-center justify-between h-16">
+            <div className="flex items-center gap-2">
+              <Leaf className="h-8 w-8 text-primary" />
+              <h1 className="text-2xl font-bold tracking-tight font-headline">Recipe Remixer</h1>
+            </div>
+            {(imagePreview || recipes.length > 0) && (
+                <Button variant="ghost" size="sm" onClick={startOver}>
+                    <RotateCcw className="mr-2 h-4 w-4" /> Start Over
+                </Button>
+            )}
+          </div>
+        </div>
+      </header>
+
+      <main className="flex-grow container mx-auto p-4 sm:p-6 lg:p-8 flex items-center justify-center">
+        <div className="w-full max-w-4xl mx-auto">
+          {error && (
+            <Alert variant="destructive" className="mb-6">
+              <AlertCircle className="h-4 w-4" />
+              <AlertTitle>Error</AlertTitle>
+              <AlertDescription>{error}</AlertDescription>
+            </Alert>
+          )}
+
+          {!imagePreview && (
+            <Card className="text-center shadow-lg hover:shadow-xl transition-shadow duration-300">
+              <CardHeader>
+                <CardTitle className="font-headline text-3xl flex items-center justify-center gap-3">
+                  <ChefHat className="h-8 w-8 text-primary" />
+                  <span>Turn Receipts into Recipes</span>
+                </CardTitle>
+              </CardHeader>
+              <CardContent className="p-8">
+                <Label htmlFor="receipt-upload" className="flex flex-col items-center justify-center w-full h-64 border-2 border-dashed rounded-lg cursor-pointer bg-secondary hover:bg-muted transition-colors">
+                    <div className="flex flex-col items-center justify-center pt-5 pb-6">
+                        <Upload className="w-10 h-10 mb-3 text-muted-foreground" />
+                        <p className="mb-2 text-sm text-muted-foreground"><span className="font-semibold">Click to upload</span> or drag and drop</p>
+                        <p className="text-xs text-muted-foreground">PNG, JPG, or WEBP</p>
+                    </div>
+                    <Input id="receipt-upload" type="file" className="hidden" onChange={handleFileChange} accept="image/png, image/jpeg, image/webp" ref={fileInputRef} />
+                </Label>
+              </CardContent>
+            </Card>
+          )}
+
+          {imagePreview && ingredients.length === 0 && (
+            <Card className="overflow-hidden shadow-lg">
+                <CardHeader>
+                    <CardTitle className="font-headline text-2xl">Your Receipt</CardTitle>
+                </CardHeader>
+                <CardContent className="flex flex-col items-center gap-6">
+                    <Image src={imagePreview} alt="Receipt preview" width={400} height={600} className="rounded-lg object-contain max-h-[50vh] w-auto border" />
+                    <Button onClick={onExtract} disabled={isExtracting} className="bg-accent text-accent-foreground hover:bg-accent/90 w-full max-w-sm text-base py-6">
+                        {isExtracting ? <Loader2 className="mr-2 h-5 w-5 animate-spin" /> : <Sparkles className="mr-2 h-5 w-5" />}
+                        {isExtracting ? 'Analyzing Receipt...' : 'Extract Ingredients'}
+                    </Button>
+                </CardContent>
+            </Card>
+          )}
+
+          {ingredients.length > 0 && recipes.length === 0 && (
+            <Card className="shadow-lg">
+                <CardHeader>
+                    <CardTitle className="font-headline text-2xl">Extracted & Added Ingredients</CardTitle>
+                </CardHeader>
+                <CardContent className="space-y-6">
+                    <div className="flex flex-wrap gap-2 p-4 border rounded-lg bg-secondary min-h-[4rem]">
+                        {ingredients.map((ingredient, index) => (
+                            <Badge key={index} variant="default" className="text-base py-1 pl-3 pr-1 bg-primary/10 text-primary-foreground border-primary/20 hover:bg-primary/20">
+                                {ingredient}
+                                <button onClick={() => removeIngredient(index)} className="ml-2 rounded-full hover:bg-black/20 p-0.5">
+                                  <X className="h-3 w-3" />
+                                </button>
+                            </Badge>
+                        ))}
+                    </div>
+                    <div className="flex items-center gap-2">
+                        <Input
+                            type="text"
+                            placeholder="Add more items (e.g., olive oil, salt)"
+                            value={additionalIngredient}
+                            onChange={(e) => setAdditionalIngredient(e.target.value)}
+                            onKeyDown={(e) => e.key === 'Enter' && handleAddIngredient()}
+                            disabled={isLoading}
+                        />
+                        <Button onClick={handleAddIngredient} disabled={isLoading || !additionalIngredient} variant="outline" size="icon">
+                            <Plus className="h-4 w-4" />
+                            <span className="sr-only">Add</span>
+                        </Button>
+                    </div>
+                    <Button onClick={onSuggest} disabled={isSuggesting} className="w-full text-base py-6">
+                        {isSuggesting ? <Loader2 className="mr-2 h-5 w-5 animate-spin" /> : <ChefHat className="mr-2 h-5 w-5" />}
+                        {isSuggesting ? 'Generating Recipes...' : 'Suggest Recipes'}
+                    </Button>
+                </CardContent>
+            </Card>
+          )}
+
+          {recipes.length > 0 && (
+            <div className="w-full">
+                <h2 className="text-3xl font-bold text-center mb-8 font-headline">Bon Appétit!</h2>
+                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+                    {recipes.map((recipe, index) => (
+                        <Card key={index} className="flex flex-col overflow-hidden shadow-lg hover:shadow-xl transition-shadow duration-300">
+                            <CardHeader className="p-0">
+                                <Image src={recipe.imageUrl || "https://placehold.co/600x400.png"} alt={recipe.name} width={600} height={400} className="object-cover w-full h-48" data-ai-hint={getRecipeImageHint(recipe.name)} />
+                            </CardHeader>
+                            <CardContent className="p-4 flex-grow">
+                                <CardTitle className="font-headline text-xl">{recipe.name}</CardTitle>
+                            </CardContent>
+                            <CardFooter className="p-4 pt-0">
+                                <Button onClick={() => setSelectedRecipe(recipe)} className="w-full">View Recipe</Button>
+                            </CardFooter>
+                        </Card>
+                    ))}
+                </div>
+            </div>
+          )}
+
+        </div>
+      </main>
+      
+      <Dialog open={!!selectedRecipe} onOpenChange={() => setSelectedRecipe(null)}>
+        <DialogContent className="max-w-2xl">
+          <DialogHeader>
+            <DialogTitle className="font-headline text-3xl mb-4">{selectedRecipe?.name}</DialogTitle>
+            <DialogDescription>
+              <Image src={selectedRecipe?.imageUrl || "https://placehold.co/600x400.png"} alt={selectedRecipe?.name || 'recipe'} width={600} height={400} className="rounded-lg object-cover w-full h-64 mb-6" data-ai-hint={selectedRecipe ? getRecipeImageHint(selectedRecipe.name) : 'food'}/>
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-6 text-foreground">
+                <div>
+                  <h3 className="font-bold text-lg mb-2 border-b pb-2">Ingredients</h3>
+                  <ul className="list-disc list-inside space-y-1">
+                    {selectedRecipe?.ingredients.map((ing, i) => <li key={i}>{ing}</li>)}
+                  </ul>
+                </div>
+                <div>
+                  <h3 className="font-bold text-lg mb-2 border-b pb-2">Instructions</h3>
+                  <p className="whitespace-pre-wrap text-sm leading-relaxed">{selectedRecipe?.instructions}</p>
+                </div>
+              </div>
+            </DialogDescription>
+          </DialogHeader>
+        </DialogContent>
+      </Dialog>
+    </div>
+  );
 }
