@@ -1,18 +1,41 @@
 'use server';
 /**
- * @fileOverview A placeholder service for searching YouTube.
- * In a real application, this would use the YouTube Data API.
+ * @fileOverview Service for searching YouTube using the YouTube Data API.
  */
+import { google } from 'googleapis';
 
-// This is a placeholder function.
-// A real implementation would require using the YouTube Data API v3.
-// You would need to set up a Google Cloud project, enable the YouTube API,
-// and use an API key for authentication.
-// The `googleapis` npm package would be used for this.
+const youtube = google.youtube({
+  version: 'v3',
+  auth: process.env.YOUTUBE_API_KEY,
+});
+
 export async function searchYoutube(query: string): Promise<string> {
-  console.log(`Searching YouTube for: ${query}`);
-  // In a real implementation, you would make an API call here.
-  // For this hackathon, we'll return a static search results URL.
-  const encodedQuery = encodeURIComponent(`${query} recipe`);
-  return `https://www.youtube.com/results?search_query=${encodedQuery}`;
+  if (!process.env.YOUTUBE_API_KEY) {
+    console.warn("YouTube API Key not found. Returning a placeholder URL.");
+    const encodedQuery = encodeURIComponent(`${query} recipe`);
+    return `https://www.youtube.com/results?search_query=${encodedQuery}`;
+  }
+
+  try {
+    const response = await youtube.search.list({
+      part: ['snippet'],
+      q: `${query} recipe`,
+      type: ['video'],
+      videoEmbeddable: 'true',
+      maxResults: 1,
+    });
+
+    const items = response.data.items;
+    if (items && items.length > 0 && items[0].id?.videoId) {
+      return `https://www.youtube.com/watch?v=${items[0].id.videoId}`;
+    }
+
+    console.warn(`No YouTube video found for query: ${query}`);
+    return '';
+  } catch (error) {
+    console.error('Error searching YouTube:', error);
+    // Fallback to a search results page on error
+    const encodedQuery = encodeURIComponent(`${query} recipe`);
+    return `https://www.youtube.com/results?search_query=${encodedQuery}`;
+  }
 }
