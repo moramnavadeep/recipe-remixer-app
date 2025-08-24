@@ -7,7 +7,7 @@ import { detectSpoiledVegetable } from '@/ai/flows/detect-spoiled-vegetable';
 import { sendExpirationAlerts } from '@/ai/flows/send-expiration-alerts';
 import { generateRecipePlan } from '@/ai/flows/generate-recipe-plan';
 import { generateRecipeAudio } from '@/ai/flows/generate-recipe-audio';
-import { generateRecipeVideo } from '@/ai/flows/generate-recipe-video';
+import { translateRecipe } from '@/ai/flows/translate-recipe';
 import { saveActivity } from '@/services/firestore';
 import { auth } from '@/lib/firebase';
 
@@ -17,7 +17,8 @@ import type { GenerateRecipeImageInput } from '@/ai/types/generate-recipe-image'
 import type { DetectSpoiledVegetableInput } from '@/ai/types/detect-spoiled-vegetable';
 import type { GenerateRecipePlanInput } from '@/ai/types/generate-recipe-plan';
 import type { GenerateRecipeAudioInput } from '@/ai/types/generate-recipe-audio';
-import type { GenerateRecipeVideoInput } from '@/ai/types/generate-recipe-video';
+import type { TranslateRecipeInput, TranslateRecipeOutput } from '@/ai/types/translate-recipe';
+
 
 export async function handleExtractIngredients(receiptDataUri: string) {
   if (!receiptDataUri || !receiptDataUri.startsWith('data:image/')) {
@@ -133,16 +134,16 @@ export async function handleGenerateRecipeAudio(text: string, language: string) 
     }
 }
 
-export async function handleGenerateRecipeVideo(recipeName: string, imageUrl: string) {
-    if (!recipeName || !imageUrl) {
-        throw new Error('Recipe name and image URL are required to generate video.');
+export async function handleTranslateRecipe(recipe: Omit<Recipe, 'imageUrl'>, targetLanguage: string): Promise<TranslateRecipeOutput> {
+    if (!recipe || !targetLanguage) {
+        throw new Error('Recipe content and target language are required.');
     }
-    const input: GenerateRecipeVideoInput = { recipeName, imageUrl };
+    const input: TranslateRecipeInput = { recipe, targetLanguage };
     try {
-        const output = await generateRecipeVideo(input);
+        const output = await translateRecipe(input);
         return output;
     } catch (error) {
-        console.error('Error generating recipe video:', error);
-        throw new Error('Failed to generate recipe video. Please try again.');
+        console.error('Error translating recipe:', error);
+        throw new Error('Failed to translate recipe. Please try again.');
     }
 }

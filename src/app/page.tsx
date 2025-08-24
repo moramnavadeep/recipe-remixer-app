@@ -2,9 +2,9 @@
 
 import React, { useState, useTransition, ChangeEvent, useRef, useEffect } from 'react';
 import Image from 'next/image';
-import { handleExtractIngredients, handleSuggestRecipes, handleGenerateImage, handleDetectSpoilage, handleSendExpirationAlerts, handleGenerateRecipePlan, handleSaveActivity, handleGenerateRecipeAudio, handleGenerateRecipeVideo } from '@/app/actions';
+import { handleExtractIngredients, handleSuggestRecipes, handleGenerateImage, handleDetectSpoilage, handleSendExpirationAlerts, handleGenerateRecipePlan, handleSaveActivity, handleGenerateRecipeAudio, handleTranslateRecipe } from '@/app/actions';
 import { useToast } from '@/hooks/use-toast';
-import { Leaf, Upload, ChefHat, X, Loader2, Plus, Sparkles, AlertCircle, RotateCcw, Clock, Microscope, Star, Bell, Heart, Bot, ClipboardCheck, Video, Camera, ArrowLeft, Trash2, Info, History, Languages, Mic, Film } from 'lucide-react';
+import { Leaf, Upload, ChefHat, X, Loader2, Plus, Sparkles, AlertCircle, RotateCcw, Clock, Microscope, Star, Bell, Heart, Bot, ClipboardCheck, Video, Camera, ArrowLeft, Trash2, Info, History, Languages, Mic, Film, Translate } from 'lucide-react';
 import { format, parseISO } from 'date-fns';
 import { useAuth } from '@/hooks/use-auth';
 import { useRouter } from 'next/navigation';
@@ -95,6 +95,7 @@ export default function RecipeRemixerPage() {
   const [recipes, setRecipes] = useState<Recipe[]>([]);
   const [favorites, setFavorites] = useState<Recipe[]>([]);
   const [selectedRecipe, setSelectedRecipe] = useState<Recipe | null>(null);
+  const [translatedRecipe, setTranslatedRecipe] = useState<Omit<Recipe, 'imageUrl'> | null>(null);
   const [error, setError] = useState<string | null>(null);
   
   const { user, loading: authLoading, signOut } = useAuth();
@@ -107,7 +108,6 @@ export default function RecipeRemixerPage() {
   
   const [recipeLanguage, setRecipeLanguage] = useState('en');
   const [recipeAudioUrl, setRecipeAudioUrl] = useState<string | null>(null);
-  const [recipeVideoUrl, setRecipeVideoUrl] = useState<string | null>(null);
 
   const [isExtracting, startExtractTransition] = useTransition();
   const [isSuggesting, startSuggestTransition] = useTransition();
@@ -115,7 +115,7 @@ export default function RecipeRemixerPage() {
   const [isSendingAlert, startAlertTransition] = useTransition();
   const [isPlanning, startPlanTransition] = useTransition();
   const [isGeneratingAudio, startAudioGenerationTransition] = useTransition();
-  const [isGeneratingVideo, startVideoGenerationTransition] = useTransition();
+  const [isTranslating, startTranslationTransition] = useTransition();
   const isLoading = isExtracting || isSuggesting || isPlanning;
 
   const { toast } = useToast();
@@ -284,8 +284,9 @@ export default function RecipeRemixerPage() {
   
   const handleSelectRecipe = (recipe: Recipe) => {
     setSelectedRecipe(recipe);
+    setTranslatedRecipe(null);
+    setRecipeLanguage('en');
     setRecipeAudioUrl(null);
-    setRecipeVideoUrl(null);
     if(user) {
         handleSaveActivity(user.uid, { type: 'viewed_recipe', data: { name: recipe.name } });
     }
@@ -457,33 +458,39 @@ export default function RecipeRemixerPage() {
       }
     });
   };
+  
+  const handleLanguageChange = (lang: string) => {
+    setRecipeLanguage(lang);
+    setRecipeAudioUrl(null);
+    if (!selectedRecipe) return;
+
+    startTranslationTransition(async () => {
+      try {
+        const { name, ingredients, instructions } = selectedRecipe;
+        const result = await handleTranslateRecipe({ name, ingredients, instructions }, lang);
+        setTranslatedRecipe(result.translatedRecipe);
+      } catch (e: any) {
+        toast({
+          variant: 'destructive',
+          title: 'Translation Failed',
+          description: e.message || 'An unknown error occurred.',
+        });
+        setTranslatedRecipe(null);
+      }
+    });
+  };
 
   const onGenerateAudio = () => {
     if (!selectedRecipe) return;
+    const recipeText = translatedRecipe ? translatedRecipe.instructions : selectedRecipe.instructions;
     startAudioGenerationTransition(async () => {
         try {
-            const result = await handleGenerateRecipeAudio(selectedRecipe.instructions, recipeLanguage);
+            const result = await handleGenerateRecipeAudio(recipeText, recipeLanguage);
             setRecipeAudioUrl(result.audioUrl);
         } catch (e: any) {
             toast({
                 variant: 'destructive',
                 title: 'Audio Generation Failed',
-                description: e.message || 'An unknown error occurred.',
-            });
-        }
-    });
-  };
-
-  const onGenerateVideo = () => {
-    if (!selectedRecipe || !selectedRecipe.imageUrl) return;
-    startVideoGenerationTransition(async () => {
-        try {
-            const result = await handleGenerateRecipeVideo(selectedRecipe.name, selectedRecipe.imageUrl);
-            setRecipeVideoUrl(result.videoUrl);
-        } catch (e: any) {
-            toast({
-                variant: 'destructive',
-                title: 'Video Generation Failed',
                 description: e.message || 'An unknown error occurred.',
             });
         }
@@ -896,73 +903,63 @@ export default function RecipeRemixerPage() {
         
         <Dialog open={!!selectedRecipe} onOpenChange={() => setSelectedRecipe(null)}>
           <DialogContent className="max-w-2xl">
-            <DialogHeader>
-              <DialogTitle className="font-headline text-3xl mb-4">{selectedRecipe?.name}</DialogTitle>
-            </DialogHeader>
             {selectedRecipe && (
-              <div>
-                <Image src={selectedRecipe.imageUrl || "https://placehold.co/600x400.png"} alt={selectedRecipe.name} width={600} height={400} className="rounded-lg object-cover w-full h-64 mb-6" data-ai-hint={getRecipeImageHint(selectedRecipe.name)}/>
-                
-                 <div className="my-4 p-4 bg-secondary rounded-lg">
-                    <h3 className="font-bold text-lg mb-4">Media Hub</h3>
-                    <div className="flex flex-col sm:flex-row gap-4">
-                        {/* Audio Generation */}
-                        <div className="flex-1 space-y-2">
-                           <div className="flex items-center gap-2">
-                                <Select onValueChange={setRecipeLanguage} defaultValue={recipeLanguage}>
-                                    <SelectTrigger className="w-full">
-                                        <SelectValue placeholder="Select Language" />
-                                    </SelectTrigger>
-                                    <SelectContent>
-                                        <SelectItem value="en">English</SelectItem>
-                                        <SelectItem value="es">Spanish</SelectItem>
-                                        <SelectItem value="fr">French</SelectItem>
-                                        <SelectItem value="de">German</SelectItem>
-                                        <SelectItem value="it">Italian</SelectItem>
-                                    </SelectContent>
-                                </Select>
-                                <Button onClick={onGenerateAudio} disabled={isGeneratingAudio}>
-                                    {isGeneratingAudio ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Mic className="mr-2 h-4 w-4" />}
-                                    Listen
-                                </Button>
-                           </div>
-                           {recipeAudioUrl && (
-                                <audio controls src={recipeAudioUrl} className="w-full">
-                                    Your browser does not support the audio element.
-                                </audio>
-                           )}
-                        </div>
+              <>
+                <DialogHeader>
+                  <DialogTitle className="font-headline text-3xl mb-4">{translatedRecipe ? translatedRecipe.name : selectedRecipe.name}</DialogTitle>
+                </DialogHeader>
+                <div>
+                  <Image src={selectedRecipe.imageUrl || "https://placehold.co/600x400.png"} alt={selectedRecipe.name} width={600} height={400} className="rounded-lg object-cover w-full h-64 mb-6" data-ai-hint={getRecipeImageHint(selectedRecipe.name)}/>
+                  
+                   <div className="my-4 p-4 bg-secondary rounded-lg">
+                      <h3 className="font-bold text-lg mb-4">Media Hub</h3>
+                      <div className="flex flex-col sm:flex-row gap-4">
+                          <div className="flex-1 space-y-2">
+                             <div className="flex items-center gap-2">
+                                  <Select onValueChange={handleLanguageChange} value={recipeLanguage}>
+                                      <SelectTrigger className="w-full">
+                                          <SelectValue placeholder="Select Language" />
+                                      </SelectTrigger>
+                                      <SelectContent>
+                                          <SelectItem value="en">English</SelectItem>
+                                          <SelectItem value="es">Spanish</SelectItem>
+                                          <SelectItem value="fr">French</SelectItem>
+                                          <SelectItem value="de">German</SelectItem>
+                                          <SelectItem value="it">Italian</SelectItem>
+                                          <SelectItem value="hi">Hindi</SelectItem>
+                                          <SelectItem value="bn">Bengali</SelectItem>
+                                          <SelectItem value="ta">Tamil</SelectItem>
+                                      </SelectContent>
+                                  </Select>
+                                  <Button onClick={onGenerateAudio} disabled={isGeneratingAudio || isTranslating}>
+                                      {isTranslating ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : isGeneratingAudio ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Mic className="mr-2 h-4 w-4" />}
+                                      Listen
+                                  </Button>
+                             </div>
+                             {recipeAudioUrl && (
+                                  <audio controls src={recipeAudioUrl} className="w-full">
+                                      Your browser does not support the audio element.
+                                  </audio>
+                             )}
+                          </div>
+                      </div>
+                  </div>
 
-                        {/* Video Generation */}
-                        <div className="flex-1 space-y-2">
-                           <Button onClick={onGenerateVideo} disabled={isGeneratingVideo} className="w-full">
-                                {isGeneratingVideo ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Film className="mr-2 h-4 w-4" />}
-                                {isGeneratingVideo ? 'Generating Video...' : 'Generate Recipe Video'}
-                           </Button>
-                           {isGeneratingVideo && <p className="text-sm text-muted-foreground text-center">Video generation can take up to a minute. Please be patient.</p>}
-                           {recipeVideoUrl && (
-                                <video controls src={recipeVideoUrl} className="w-full rounded-md" >
-                                    Your browser does not support the video tag.
-                                </video>
-                           )}
-                        </div>
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-6 text-foreground">
+                    <div>
+                      <h3 className="font-bold text-lg mb-2 border-b pb-2">Ingredients</h3>
+                      <ul className="list-disc list-inside space-y-1">
+                        {(translatedRecipe ? translatedRecipe.ingredients : selectedRecipe.ingredients).map((ing, i) => <li key={i}>{ing}</li>)}
+                      </ul>
                     </div>
-                </div>
-
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-6 text-foreground">
-                  <div>
-                    <h3 className="font-bold text-lg mb-2 border-b pb-2">Ingredients</h3>
-                    <ul className="list-disc list-inside space-y-1">
-                      {selectedRecipe.ingredients.map((ing, i) => <li key={i}>{ing}</li>)}
-                    </ul>
+                    <div>
+                      <h3 className="font-bold text-lg mb-2 border-b pb-2">Instructions</h3>
+                      <div className="whitespace-pre-wrap text-sm leading-relaxed">{translatedRecipe ? translatedRecipe.instructions : selectedRecipe.instructions}</div>
+                    </div>
                   </div>
-                  <div>
-                    <h3 className="font-bold text-lg mb-2 border-b pb-2">Instructions</h3>
-                    <div className="whitespace-pre-wrap text-sm leading-relaxed">{selectedRecipe.instructions}</div>
-                  </div>
-                </div>
 
-              </div>
+                </div>
+              </>
             )}
           </DialogContent>
         </Dialog>

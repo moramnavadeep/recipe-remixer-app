@@ -47,18 +47,15 @@ const generateRecipeAudioFlow = ai.defineFlow(
     outputSchema: GenerateRecipeAudioOutputSchema,
   },
   async ({ text, language }) => {
-    // Note: The TTS model does not formally support language codes, but including it in the
-    // prompt can sometimes influence pronunciation and accent. Voice selection is the primary
-    // way to control language output. We select a voice based on the language.
-    
-    // A simple mapping from language code to a suitable voice.
-    // This could be expanded with more voices.
     const voiceMap: Record<string, string> = {
         'en': 'Algenib', // English
         'es': 'Caelus',  // Spanish
         'fr': 'Electra', // French
         'de': 'Bellatrix', // German
         'it': 'Gemma', // Italian
+        'hi': 'Antares', // Hindi
+        'bn': 'Arcturus', // Bengali
+        'ta': 'Canopus', // Tamil
     };
 
     const { media } = await ai.generate({
@@ -71,7 +68,7 @@ const generateRecipeAudioFlow = ai.defineFlow(
           },
         },
       },
-      prompt: `Speaking in ${language}. ${text}`,
+      prompt: text,
     });
 
     if (!media) {
