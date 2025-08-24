@@ -12,7 +12,9 @@ import {z} from 'genkit';
 
 const IngredientSchema = z.object({
   name: z.string().describe('The name of the ingredient.'),
-  expirationDate: z.string().describe('The expiration date of the ingredient in ISO 8601 format (YYYY-MM-DD).'),
+  expirationDate: z.string().optional().describe('The expiration date of the ingredient in ISO 8601 format (YYYY-MM-DD).'),
+  quantity: z.number().describe('The quantity of the ingredient.'),
+  shelfLife: z.string().optional().describe('The typical shelf life of the ingredient.')
 });
 
 const RecipeSchema = z.object({
@@ -30,6 +32,7 @@ export type PrioritizeRecipesByExpirationInput = z.infer<typeof PrioritizeRecipe
 
 const PrioritizedRecipeSchema = RecipeSchema.extend({
   priorityScore: z.number().describe('A score indicating the priority of the recipe based on expiring ingredients.'),
+  usesExpiringIngredient: z.boolean().describe('Whether the recipe uses an ingredient that is expiring soon.'),
 });
 
 export const PrioritizeRecipesByExpirationOutputSchema = z.array(PrioritizedRecipeSchema).describe('A prioritized list of recipes with priority scores.');

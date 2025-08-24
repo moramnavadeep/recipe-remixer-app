@@ -4,10 +4,12 @@ import { extractIngredients } from '@/ai/flows/extract-ingredients-from-receipt'
 import { suggestRecipes } from '@/ai/flows/suggest-recipes-from-ingredients';
 import { generateRecipeImage } from '@/ai/flows/generate-recipe-image';
 import { detectSpoiledVegetable } from '@/ai/flows/detect-spoiled-vegetable';
-import type { ExtractIngredientsInput } from '@/ai/types/extract-ingredients-from-receipt';
+import { prioritizeRecipesByExpiration } from '@/ai/flows/prioritize-recipes-by-expiration';
+import type { ExtractIngredientsOutput } from '@/ai/types/extract-ingredients-from-receipt';
 import type { SuggestRecipesInput } from '@/ai/types/suggest-recipes-from-ingredients';
 import type { GenerateRecipeImageInput } from '@/ai/types/generate-recipe-image';
 import type { DetectSpoiledVegetableInput } from '@/ai/types/detect-spoiled-vegetable';
+import type { PrioritizeRecipesByExpirationInput } from '@/ai/types/prioritize-recipes-by-expiration';
 
 export async function handleExtractIngredients(receiptDataUri: string) {
   if (!receiptDataUri || !receiptDataUri.startsWith('data:image/')) {
@@ -23,14 +25,23 @@ export async function handleExtractIngredients(receiptDataUri: string) {
   }
 }
 
-export async function handleSuggestRecipes(ingredients: string[], additionalIngredients: string[], cuisine: string, category: string) {
+export async function handleSuggestRecipes(ingredients: ExtractIngredientsOutput['ingredients'], additionalIngredients: string[], cuisine: string, category: string) {
   if (!ingredients || ingredients.length === 0) {
     throw new Error('No ingredients provided.');
   }
-  const input: SuggestRecipesInput = { ingredients, additionalIngredients, cuisine, category };
+  const ingredientNames = ingredients.map(i => i.name);
+  const input: SuggestRecipesInput = { ingredients: ingredientNames, additionalIngredients, cuisine, category };
   try {
-    const output = await suggestRecipes(input);
-    return output;
+    const recipeSuggestions = await suggestRecipes(input);
+    
+    const prioritizationInput: PrioritizeRecipesByExpirationInput = {
+      recipes: recipeSuggestions.recipes,
+      ingredients: ingredients,
+    };
+    
+    const prioritizedRecipes = await prioritizeRecipesByExpiration(prioritizationInput);
+
+    return { recipes: prioritizedRecipes };
   } catch (error) {
     console.error('Error suggesting recipes:', error);
     throw new Error('Failed to generate recipe suggestions. The AI may be experiencing high load. Please try again in a moment.');

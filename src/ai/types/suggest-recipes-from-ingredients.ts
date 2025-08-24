@@ -24,6 +24,8 @@ export const RecipeSchema = z.object({
   ingredients: z.array(z.string()).describe('The list of ingredients required for the recipe.'),
   instructions: z.string().describe('The instructions to prepare the recipe.'),
   imageUrl: z.string().optional().describe('URL of an image for the recipe.'),
+  priorityScore: z.number().optional().describe('A score indicating the priority of the recipe based on expiring ingredients.'),
+  usesExpiringIngredient: z.boolean().optional().describe('Whether the recipe uses an ingredient that is expiring soon.'),
 });
 
 export const SuggestRecipesOutputSchema = z.object({

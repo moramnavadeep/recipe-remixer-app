@@ -14,10 +14,31 @@ import {
     ExtractIngredientsOutput, 
     ExtractIngredientsOutputSchema
 } from '@/ai/types/extract-ingredients-from-receipt';
+import { addDays, formatISO } from 'date-fns';
 
 
 export async function extractIngredients(input: ExtractIngredientsInput): Promise<ExtractIngredientsOutput> {
-  return extractIngredientsFlow(input);
+  const rawOutput = await extractIngredientsFlow(input);
+  
+  if (!rawOutput || !rawOutput.ingredients) {
+    return { ingredients: [] };
+  }
+
+  // Calculate expiration dates
+  const ingredientsWithExpiration = rawOutput.ingredients.map(ingredient => {
+    let expirationDate = '';
+    if (ingredient.shelfLife) {
+      const daysMatch = ingredient.shelfLife.match(/\d+/);
+      if (daysMatch) {
+        const days = parseInt(daysMatch[0], 10);
+        const exp = addDays(new Date(), days);
+        expirationDate = formatISO(exp, { representation: 'date' });
+      }
+    }
+    return { ...ingredient, expirationDate };
+  });
+
+  return { ingredients: ingredientsWithExpiration };
 }
 
 const extractIngredientsPrompt = ai.definePrompt({
@@ -28,8 +49,8 @@ const extractIngredientsPrompt = ai.definePrompt({
 
   Analyze the receipt image and extract all the ingredients mentioned.
   For each ingredient, identify its quantity from the receipt.
-  For each ingredient that is a fruit or vegetable, provide its typical shelf life.
-  Return a list of the ingredients with their quantities.
+  For each ingredient that is a fruit or vegetable, provide its typical shelf life (e.g., "5-7 days").
+  Return a list of the ingredients with their quantities and shelf lives.
 
   Receipt Image: {{media url=receiptDataUri}}
   `, /* overall prompt */

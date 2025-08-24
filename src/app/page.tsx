@@ -4,7 +4,7 @@ import { useState, useTransition, ChangeEvent, useRef, useEffect } from 'react';
 import Image from 'next/image';
 import { handleExtractIngredients, handleSuggestRecipes, handleGenerateImage, handleDetectSpoilage } from '@/app/actions';
 import { useToast } from '@/hooks/use-toast';
-import { Leaf, Upload, ChefHat, X, Loader2, Plus, Sparkles, AlertCircle, RotateCcw, Clock, Microscope } from 'lucide-react';
+import { Leaf, Upload, ChefHat, X, Loader2, Plus, Sparkles, AlertCircle, RotateCcw, Clock, Microscope, Star } from 'lucide-react';
 
 import type { ExtractIngredientsOutput } from '@/ai/types/extract-ingredients-from-receipt';
 import type { SuggestRecipesOutput } from '@/ai/types/suggest-recipes-from-ingredients';
@@ -84,8 +84,7 @@ export default function RecipeRemixerPage() {
     startSuggestTransition(async () => {
       try {
         const additional = additionalIngredient.split(',').map(s => s.trim()).filter(Boolean);
-        const currentIngredients = ingredients.map(i => i.name);
-        const result = await handleSuggestRecipes(currentIngredients, additional, cuisine, category);
+        const result = await handleSuggestRecipes(ingredients, additional, cuisine, category);
         if (append) {
           setRecipes(prev => [...prev, ...result.recipes]);
         } else {
@@ -104,10 +103,10 @@ export default function RecipeRemixerPage() {
   const handleAddIngredient = () => {
     const newIngredients = additionalIngredient.split(',').map(s => s.trim()).filter(Boolean);
     if (newIngredients.length > 0) {
-      const existingNames = ingredients.map(i => i.name);
+      const existingNames = ingredients.map(i => i.name.toLowerCase());
       const ingredientsToAdd = newIngredients
-        .filter(item => !existingNames.includes(item))
-        .map(name => ({ name, quantity: 1 }));
+        .filter(item => !existingNames.includes(item.toLowerCase()))
+        .map(name => ({ name, quantity: 1, shelfLife: '' }));
       setIngredients(prev => [...prev, ...ingredientsToAdd]);
       setAdditionalIngredient('');
     }
@@ -156,17 +155,16 @@ export default function RecipeRemixerPage() {
         setSpoilageCheck(prev => ({ ...prev, result, error: null }));
         if (result.isSpoiled) {
           setIngredients(prev => {
-            const updatedIngredients = prev.map(ing => {
+            return prev.map(ing => {
               if (ing.name === ingredientToUpdate.name) {
-                return { ...ing, quantity: ing.quantity - 1 };
+                return { ...ing, quantity: ing.quantity > 0 ? ing.quantity - 1 : 0 };
               }
               return ing;
             }).filter(ing => ing.quantity > 0);
-            return updatedIngredients;
           });
           toast({
             title: "Ingredient Updated",
-            description: `One ${ingredientToUpdate.name} was marked as spoiled. Quantity updated.`,
+            description: `One ${ingredientToUpdate.name} was marked as spoiled and removed.`,
           });
         }
       } catch (e: any) {
@@ -266,7 +264,7 @@ export default function RecipeRemixerPage() {
           {ingredients.length > 0 && recipes.length === 0 && (
             <Card className="shadow-lg">
                 <CardHeader>
-                    <CardTitle className="font-headline text-2xl">Extracted & Added Ingredients</CardTitle>
+                    <CardTitle className="font-headline text-2xl">Your Ingredients</CardTitle>
                 </CardHeader>
                 <CardContent className="space-y-6">
                     <div className="flex flex-wrap gap-2 p-4 border rounded-lg bg-secondary min-h-[4rem]">
@@ -281,8 +279,8 @@ export default function RecipeRemixerPage() {
                                       {ingredient.shelfLife}
                                     </span>
                                   )}
-                                  {(ingredient.shelfLife || ingredient.name.toLowerCase().includes('lettuce') || ingredient.name.toLowerCase().includes('tomato')) && (
-                                    <button onClick={() => setSpoilageCheck({ ingredient, image: null, result: null, error: null })} className="ml-1 rounded-full hover:bg-black/20 p-0.5">
+                                  {(ingredient.shelfLife) && (
+                                    <button onClick={() => setSpoilageCheck({ ingredient, image: null, result: null, error: null })} className="ml-1 rounded-full hover:bg-black/20 p-0.5" title="Check Freshness">
                                       <Microscope className="h-3 w-3" />
                                     </button>
                                   )}
@@ -342,7 +340,13 @@ export default function RecipeRemixerPage() {
                 <h2 className="text-3xl font-bold text-center mb-8 font-headline">Enjoy your meal!</h2>
                 <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 mt-6">
                   {recipes.map((recipe, index) => (
-                    <Card key={index} className="flex flex-col overflow-hidden shadow-lg hover:shadow-xl transition-shadow duration-300">
+                    <Card key={index} className="flex flex-col overflow-hidden shadow-lg hover:shadow-xl transition-shadow duration-300 relative">
+                        {recipe.usesExpiringIngredient && (
+                            <Badge className="absolute top-2 right-2 bg-yellow-400 text-yellow-900 border-yellow-500 z-10">
+                                <Star className="h-3 w-3 mr-1" />
+                                Priority
+                            </Badge>
+                        )}
                         <CardHeader className="p-0">
                             <Image src={recipe.imageUrl || "https://placehold.co/600x400.png"} alt={recipe.name} width={600} height={400} className="object-cover w-full h-48" data-ai-hint={getRecipeImageHint(recipe.name)} />
                         </CardHeader>
