@@ -26,6 +26,8 @@ const RecipeSchema = z.object({
   imageUrl: z.string().optional().describe('URL of an image for the recipe.'),
 });
 
+export type Recipe = z.infer<typeof RecipeSchema>;
+
 export const SuggestRecipesOutputSchema = z.object({
   recipes: z
     .array(RecipeSchema)

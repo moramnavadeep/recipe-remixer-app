@@ -2,10 +2,12 @@
 
 import React, { useState, useTransition, ChangeEvent, useRef, useEffect } from 'react';
 import Image from 'next/image';
-import { handleExtractIngredients, handleSuggestRecipes, handleGenerateImage, handleDetectSpoilage, handleSendExpirationAlerts, handleGenerateRecipePlan } from '@/app/actions';
+import { handleExtractIngredients, handleSuggestRecipes, handleGenerateImage, handleDetectSpoilage, handleSendExpirationAlerts, handleGenerateRecipePlan, handleSaveActivity } from '@/app/actions';
 import { useToast } from '@/hooks/use-toast';
 import { Leaf, Upload, ChefHat, X, Loader2, Plus, Sparkles, AlertCircle, RotateCcw, Clock, Microscope, Star, Bell, Heart, Bot, ClipboardCheck, Video, Camera, ArrowLeft, Trash2, Info, History } from 'lucide-react';
 import { format, parseISO } from 'date-fns';
+import { useAuth } from '@/hooks/use-auth';
+import { useRouter } from 'next/navigation';
 
 import type { ExtractIngredientsOutput } from '@/ai/types/extract-ingredients-from-receipt';
 import type { SuggestRecipesOutput } from '@/ai/types/suggest-recipes-from-ingredients';
@@ -24,6 +26,9 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Switch } from '@/components/ui/switch';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
+import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
+import { getActivity } from '@/services/firestore';
 
 type Ingredient = ExtractIngredientsOutput['ingredients'][0];
 type Recipe = SuggestRecipesOutput['recipes'][0];
@@ -46,6 +51,37 @@ const RecipeCard = ({ recipe, onSelect, onToggleFavorite, isFavorited }: { recip
     </Card>
 );
 
+const ActivityLog = ({ activities }: { activities: any[] }) => (
+    <div className="space-y-4">
+        {activities.length === 0 ? (
+             <div className="w-full text-center py-16">
+                <History className="h-12 w-12 mx-auto text-muted-foreground" />
+                <h2 className="text-2xl font-bold text-center mt-4 mb-2 font-headline">No Recent Activity</h2>
+                <p className="text-center text-muted-foreground">Your recent ingredients and viewed recipes will appear here.</p>
+            </div>
+        ) : (
+            <Table>
+                <TableHeader>
+                    <TableRow>
+                        <TableHead>Type</TableHead>
+                        <TableHead>Details</TableHead>
+                        <TableHead>Date</TableHead>
+                    </TableRow>
+                </TableHeader>
+                <TableBody>
+                    {activities.map((activity, index) => (
+                        <TableRow key={index}>
+                            <TableCell className="capitalize font-medium">{activity.type.replace(/_/g, ' ')}</TableCell>
+                            <TableCell>{activity.type === 'viewed_recipe' ? activity.data.name : `${activity.data.ingredients.length} ingredients`}</TableCell>
+                            <TableCell>{format(activity.timestamp.toDate(), 'PPpp')}</TableCell>
+                        </TableRow>
+                    ))}
+                </TableBody>
+            </Table>
+        )}
+    </div>
+);
+
 
 export default function RecipeRemixerPage() {
   const [appMode, setAppMode] = useState<AppMode>('suggestions');
@@ -60,6 +96,11 @@ export default function RecipeRemixerPage() {
   const [favorites, setFavorites] = useState<Recipe[]>([]);
   const [selectedRecipe, setSelectedRecipe] = useState<Recipe | null>(null);
   const [error, setError] = useState<string | null>(null);
+  
+  const { user, loading: authLoading, signOut } = useAuth();
+  const router = useRouter();
+  const [pastActivities, setPastActivities] = useState<any[]>([]);
+  const [isLoadingActivity, setIsLoadingActivity] = useState(false);
 
   const [plannerInput, setPlannerInput] = useState('');
   const [recipePlan, setRecipePlan] = useState<GenerateRecipePlanOutput | null>(null);
@@ -87,7 +128,7 @@ export default function RecipeRemixerPage() {
     setHasCameraPermission(null);
     setSpoilageDialogOpen(true);
   };
-
+  
   // Load favorites from localStorage on initial render
   useEffect(() => {
     try {
@@ -207,6 +248,9 @@ export default function RecipeRemixerPage() {
             setError("No ingredients found in the receipt. Please try a clearer image.");
         } else {
             setIngredients(result.ingredients);
+            if (user) {
+                handleSaveActivity(user.uid, { type: 'extracted_ingredients', data: { ingredients: result.ingredients.map(i => i.name) } });
+            }
         }
       } catch (e: any) {
         setError(e.message || 'An unknown error occurred during ingredient extraction.');
@@ -231,6 +275,13 @@ export default function RecipeRemixerPage() {
       }
     });
   };
+  
+  const handleSelectRecipe = (recipe: Recipe) => {
+    setSelectedRecipe(recipe);
+    if(user) {
+        handleSaveActivity(user.uid, { type: 'viewed_recipe', data: { name: recipe.name } });
+    }
+  };
 
   const onGeneratePlan = () => {
     if (!plannerInput) return;
@@ -240,6 +291,9 @@ export default function RecipeRemixerPage() {
         try {
             const result = await handleGenerateRecipePlan(plannerInput);
             setRecipePlan(result);
+             if (user) {
+                handleSaveActivity(user.uid, { type: 'generated_plan', data: { recipeName: result.recipeName } });
+            }
         } catch (e: any) {
             setError(e.message || 'An unknown error occurred during plan generation.');
         }
@@ -256,7 +310,7 @@ export default function RecipeRemixerPage() {
       const existingNames = ingredients.map(i => i.name.toLowerCase());
       const ingredientsToAdd = newIngredients
         .filter(item => !existingNames.includes(item.toLowerCase()))
-        .map(name => ({ name, quantity: 1 }));
+        .map(name => ({ name, quantity: 1, expirationDate: new Date(new Date().setDate(new Date().getDate() + 7)).toISOString().split('T')[0] }));
       setIngredients(prev => [...prev, ...ingredientsToAdd]);
       setAdditionalIngredient('');
     }
@@ -292,7 +346,6 @@ export default function RecipeRemixerPage() {
     }
     if (ingredients.length > 0) {
       setIngredients([]);
-      // Don't clear imagePreview so user can re-extract
       return;
     }
     if (imagePreview) {
@@ -427,6 +480,25 @@ export default function RecipeRemixerPage() {
     }
   }, [recipes, toast]);
   
+  const onTabChange = (value: string) => {
+    if (value === 'activity') {
+        if (user) {
+            setIsLoadingActivity(true);
+            getActivity(user.uid)
+                .then(setPastActivities)
+                .catch(err => {
+                    console.error("Error fetching activity", err);
+                    toast({
+                        variant: 'destructive',
+                        title: 'Error',
+                        description: 'Could not fetch your past activity.'
+                    });
+                })
+                .finally(() => setIsLoadingActivity(false));
+        }
+    }
+  };
+
 
   return (
     <TooltipProvider>
@@ -438,16 +510,46 @@ export default function RecipeRemixerPage() {
                 <Leaf className="h-8 w-8 text-primary" />
                 <h1 className="text-2xl font-bold tracking-tight font-headline">Recipe Remixer</h1>
               </div>
-              {(imagePreview || recipes.length > 0 || recipePlan) && (
-                <div className="flex items-center gap-2">
-                  <Button variant="ghost" size="sm" onClick={handleBack}>
-                      <ArrowLeft className="mr-2 h-4 w-4" /> Back
-                  </Button>
-                  <Button variant="ghost" size="sm" onClick={startOver}>
-                      <RotateCcw className="mr-2 h-4 w-4" /> Start Over
-                  </Button>
-                </div>
-              )}
+              <div className="flex items-center gap-4">
+                {(imagePreview || recipes.length > 0 || recipePlan) && (
+                    <div className="flex items-center gap-2">
+                      <Button variant="ghost" size="sm" onClick={handleBack} className={authLoading ? 'hidden' : ''}>
+                          <ArrowLeft className="mr-2 h-4 w-4" /> Back
+                      </Button>
+                      <Button variant="ghost" size="sm" onClick={startOver} className={authLoading ? 'hidden' : ''}>
+                          <RotateCcw className="mr-2 h-4 w-4" /> Start Over
+                      </Button>
+                    </div>
+                  )}
+                  {authLoading ? (
+                    <Loader2 className="h-6 w-6 animate-spin" />
+                  ) : user ? (
+                     <DropdownMenu>
+                        <DropdownMenuTrigger asChild>
+                            <Button variant="ghost" className="relative h-10 w-10 rounded-full">
+                               <Avatar className="h-10 w-10">
+                                    <AvatarImage src={user.photoURL || undefined} alt={user.displayName || 'User'} />
+                                    <AvatarFallback>{user.displayName?.charAt(0) || 'U'}</AvatarFallback>
+                                </Avatar>
+                            </Button>
+                        </DropdownMenuTrigger>
+                        <DropdownMenuContent className="w-56" align="end" forceMount>
+                            <DropdownMenuLabel className="font-normal">
+                                <div className="flex flex-col space-y-1">
+                                    <p className="text-sm font-medium leading-none">{user.displayName}</p>
+                                    <p className="text-xs leading-none text-muted-foreground">{user.email}</p>
+                                </div>
+                            </DropdownMenuLabel>
+                            <DropdownMenuSeparator />
+                            <DropdownMenuItem onClick={signOut}>
+                                Sign out
+                            </DropdownMenuItem>
+                        </DropdownMenuContent>
+                    </DropdownMenu>
+                  ) : (
+                    <Button onClick={() => router.push('/login')}>Sign In</Button>
+                  )}
+              </div>
             </div>
           </div>
         </header>
@@ -683,7 +785,7 @@ export default function RecipeRemixerPage() {
             )}
 
             {(recipes.length > 0 || favorites.length > 0) && appMode === 'suggestions' && !recipePlan && (
-              <Tabs defaultValue="suggestions" className="w-full">
+              <Tabs defaultValue="suggestions" className="w-full" onValueChange={onTabChange}>
                 <TabsList className="grid w-full grid-cols-3">
                   <TabsTrigger value="suggestions">Suggestions</TabsTrigger>
                   <TabsTrigger value="favorites">My Favorites ({favorites.length})</TabsTrigger>
@@ -697,7 +799,7 @@ export default function RecipeRemixerPage() {
                             <RecipeCard 
                                 key={index} 
                                 recipe={recipe} 
-                                onSelect={setSelectedRecipe}
+                                onSelect={handleSelectRecipe}
                                 onToggleFavorite={toggleFavorite}
                                 isFavorited={isFavorited(recipe)}
                             />
@@ -720,7 +822,7 @@ export default function RecipeRemixerPage() {
                             <RecipeCard 
                                 key={index} 
                                 recipe={recipe} 
-                                onSelect={setSelectedRecipe}
+                                onSelect={handleSelectRecipe}
                                 onToggleFavorite={toggleFavorite}
                                 isFavorited={isFavorited(recipe)}
                             />
@@ -732,12 +834,20 @@ export default function RecipeRemixerPage() {
                   </div>
                 </TabsContent>
                 <TabsContent value="activity">
-                    <div className="w-full text-center py-16">
-                        <History className="h-12 w-12 mx-auto text-muted-foreground" />
-                        <h2 className="text-2xl font-bold text-center mt-4 mb-2 font-headline">Your Past Activity</h2>
-                        <p className="text-center text-muted-foreground">Please log in to see your past ingredients and viewed recipes.</p>
-                        <Button className="mt-4">Log In</Button>
-                    </div>
+                    {authLoading || isLoadingActivity ? (
+                        <div className="flex justify-center items-center h-48">
+                            <Loader2 className="h-8 w-8 animate-spin text-muted-foreground" />
+                        </div>
+                    ) : user ? (
+                        <ActivityLog activities={pastActivities} />
+                    ) : (
+                        <div className="w-full text-center py-16">
+                            <History className="h-12 w-12 mx-auto text-muted-foreground" />
+                            <h2 className="text-2xl font-bold text-center mt-4 mb-2 font-headline">Your Past Activity</h2>
+                            <p className="text-center text-muted-foreground">Please log in to see your past ingredients and viewed recipes.</p>
+                            <Button className="mt-4" onClick={() => router.push('/login')}>Log In</Button>
+                        </div>
+                    )}
                 </TabsContent>
               </Tabs>
             )}
