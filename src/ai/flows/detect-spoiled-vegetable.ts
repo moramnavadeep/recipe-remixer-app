@@ -22,10 +22,15 @@ const prompt = ai.definePrompt({
   name: 'detectSpoiledVegetablePrompt',
   input: {schema: DetectSpoiledVegetableInputSchema},
   output: {schema: DetectSpoiledVegetableOutputSchema},
-  prompt: `You are a food safety expert with a specialization in identifying spoiled produce.
-  Analyze the image of the vegetable and determine if it is spoiled. Look for clear signs of spoilage like mold, discoloration, mushy texture, or wilting.
-  Provide a clear "yes" or "no" determination for whether it's spoiled, a brief reason for your assessment, and a precise, fine-grained confidence score between 0.0 and 1.0 based on the visual evidence. For example, if the evidence is ambiguous, the score should be closer to 0.5. If signs of spoilage are very clear, it should be closer to 1.0.
-  
+  prompt: `You are a food safety expert. Your task is to analyze an image and determine if it contains the specified vegetable and, if so, whether that vegetable is spoiled.
+
+  1. First, determine if the image actually contains the vegetable specified: '{{{vegetableName}}}'. Set the 'isVegetable' field to true or false.
+  2. If 'isVegetable' is false, provide a reason and stop. Do not assess for spoilage.
+  3. If 'isVegetable' is true, then proceed to analyze the vegetable for spoilage. Look for clear signs like mold, discoloration, mushy texture, or wilting.
+  4. Set the 'isSpoiled' field to true or false based on your analysis.
+  5. Provide a brief, clear reason for your assessment.
+  6. Provide a precise confidence score (0.0 to 1.0) for your spoilage assessment. If 'isVegetable' is false, confidence can be null or 0.
+
   Vegetable Name: {{{vegetableName}}}
   Image: {{media url=vegetableImageUri}}
   `,
@@ -44,7 +49,7 @@ const detectSpoiledVegetableFlow = ai.defineFlow(
     } catch (err) {
       console.error("Vegetable detection failed:", err, "input:", input);
       return {
-        isSpoiled: false,
+        isVegetable: false,
         reason: "Analysis failed. Please try again with a clearer image.",
         confidence: 0.0,
       };

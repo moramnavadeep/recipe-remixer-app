@@ -11,8 +11,9 @@ export const DetectSpoiledVegetableInputSchema = z.object({
 export type DetectSpoiledVegetableInput = z.infer<typeof DetectSpoiledVegetableInputSchema>;
 
 export const DetectSpoiledVegetableOutputSchema = z.object({
-  isSpoiled: z.boolean().describe('Whether the vegetable is likely spoiled or not.'),
+  isVegetable: z.boolean().optional().describe('Whether the image contains the specified vegetable.'),
+  isSpoiled: z.boolean().optional().describe('Whether the vegetable is likely spoiled or not. This is only relevant if isVegetable is true.'),
   reason: z.string().describe('The reasoning behind the determination.'),
-  confidence: z.number().min(0).max(1).describe('The confidence score of the prediction, from 0 to 1.'),
+  confidence: z.number().min(0).max(1).optional().describe('The confidence score of the prediction, from 0 to 1. This is only relevant if isVegetable is true.'),
 });
 export type DetectSpoiledVegetableOutput = z.infer<typeof DetectSpoiledVegetableOutputSchema>;

@@ -753,17 +753,34 @@ export default function RecipeRemixerPage() {
                     </Alert>
                 )}
                 {spoilageCheck.result && (
-                    <Card className={spoilageCheck.result.isSpoiled ? "border-destructive bg-destructive/10" : "border-green-500 bg-green-500/10"}>
-                        <CardHeader>
-                            <CardTitle className={`flex items-center gap-2 ${spoilageCheck.result.isSpoiled ? "text-destructive" : "text-green-700"}`}>
-                                {spoilageCheck.result.isSpoiled ? 'Likely Spoiled' : 'Looks Fresh'}
-                            </CardTitle>
-                        </CardHeader>
-                        <CardContent className="space-y-2">
-                            <p><span className="font-semibold">Reason:</span> {spoilageCheck.result.reason}</p>
-                            <p><span className="font-semibold">Confidence:</span> {Math.round(spoilageCheck.result.confidence * 100)}%</p>
-                        </CardContent>
-                    </Card>
+                  <>
+                    {spoilageCheck.result.isVegetable === false ? (
+                       <Card className="border-amber-500 bg-amber-500/10">
+                          <CardHeader>
+                              <CardTitle className="flex items-center gap-2 text-amber-700">
+                                  Vegetable Not Detected
+                              </CardTitle>
+                          </CardHeader>
+                          <CardContent>
+                              <p>{spoilageCheck.result.reason}</p>
+                          </CardContent>
+                       </Card>
+                    ) : (
+                      <Card className={spoilageCheck.result.isSpoiled ? "border-destructive bg-destructive/10" : "border-green-500 bg-green-500/10"}>
+                          <CardHeader>
+                              <CardTitle className={`flex items-center gap-2 ${spoilageCheck.result.isSpoiled ? "text-destructive" : "text-green-700"}`}>
+                                  {spoilageCheck.result.isSpoiled ? 'Likely Spoiled' : 'Looks Fresh'}
+                              </CardTitle>
+                          </CardHeader>
+                          <CardContent className="space-y-2">
+                              <p><span className="font-semibold">Reason:</span> {spoilageCheck.result.reason}</p>
+                              {spoilageCheck.result.confidence !== null && spoilageCheck.result.confidence !== undefined && (
+                                <p><span className="font-semibold">Confidence:</span> {Math.round(spoilageCheck.result.confidence * 100)}%</p>
+                              )}
+                          </CardContent>
+                      </Card>
+                    )}
+                  </>
                 )}
             </div>
         </DialogContent>
