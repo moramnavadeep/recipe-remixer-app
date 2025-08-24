@@ -46,15 +46,19 @@ const extractIngredientsPrompt = ai.definePrompt({
   name: 'extractIngredientsPrompt',
   input: {schema: ExtractIngredientsInputSchema},
   output: {schema: ExtractIngredientsOutputSchema},
-  prompt: `You are an expert at extracting information from grocery receipts. Analyze the receipt image and extract all food items.
+  prompt: `You are an expert assistant that extracts ingredient information from grocery receipts and organizes it into a structured format.
 
-For each item, you MUST provide the following information in a structured format:
-1.  'name': The name of the ingredient.
-2.  'quantity': The quantity of the ingredient from the receipt.
-3.  'shelfLife': A very brief, estimated shelf life. For example: "5-7 days" or "1-2 weeks". DO NOT add extra words.
-4.  'preservationTip': A very brief, actionable tip for preservation. For example: "Refrigerate in a bag" or "Keep in a cool, dark place". Be extremely concise.
+Analyze the receipt image provided. For each food item you identify, you MUST provide the following details separated into the correct fields:
 
-IMPORTANT: Do not write long paragraphs or conversational filler. Only provide the requested data fields.
+1.  **name**: The name of the ingredient (e.g., Bell Pepper, Tomato).
+2.  **quantity**: The quantity of the ingredient from the receipt.
+3.  **shelfLife**: ONLY the storage duration information (e.g., "1-2 weeks in fridge", "3-5 days if cut", "8 months frozen"). This field must be very short.
+4.  **preservationTip**: ONLY the methods and advice for extending shelf life (e.g., "Freeze after blanching", "Pickle in vinegar", "Store away from ethylene fruits"). This field must be a very short, actionable tip.
+
+**IMPORTANT RULES:**
+- ❌ Do NOT mix Shelf Life and Preservation Tips into the same column. They must be separate.
+- ✅ Keep the output for each field extremely concise and readable.
+- ✅ Do not add any conversational text, warnings, or extra paragraphs. Only return the structured data.
 
 Receipt Image: {{media url=receiptDataUri}}
 `,
