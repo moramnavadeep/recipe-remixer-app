@@ -54,14 +54,9 @@ export async function handleGenerateImage(recipeName: string) {
     throw new Error('No recipe name provided.');
   }
   const input: GenerateRecipeImageInput = recipeName;
-  try {
-    const output = await generateRecipeImage(input);
-    return output;
-  } catch (error) {
-    console.error('Error generating image:', error);
-    // Return null instead of throwing an error to not break the UI for a single image failure.
-    return null;
-  }
+  // Let the error propagate to be handled by the client
+  const output = await generateRecipeImage(input);
+  return output;
 }
 
 export async function handleDetectSpoilage(vegetableName: string, vegetableImageUri: string) {

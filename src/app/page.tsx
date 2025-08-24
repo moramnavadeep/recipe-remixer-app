@@ -248,7 +248,6 @@ export default function RecipeRemixerPage() {
             if (result) {
               setRecipes(prev => {
                 const newRecipes = [...prev];
-                // Find the recipe by name to update, as index might be stale
                 const recipeIndexToUpdate = newRecipes.findIndex(r => r.name === recipe.name);
                 if (recipeIndexToUpdate !== -1 && newRecipes[recipeIndexToUpdate].imageUrl?.startsWith('https://placehold.co')) {
                     newRecipes[recipeIndexToUpdate] = { ...newRecipes[recipeIndexToUpdate], imageUrl: result.imageUrl };
@@ -256,11 +255,18 @@ export default function RecipeRemixerPage() {
                 return newRecipes;
               });
             }
+          }).catch(error => {
+            console.error(`Failed to generate image for ${recipe.name}:`, error);
+            toast({
+              variant: 'destructive',
+              title: 'Image Generation Failed',
+              description: `Could not generate an image for "${recipe.name}". Please try again later.`,
+            });
           });
         }
       });
     }
-  }, [recipes]);
+  }, [recipes, toast]);
   
   const RecipeCard = ({ recipe, onSelect, onToggleFavorite, isFavorited }: { recipe: Recipe, onSelect: (recipe: Recipe) => void, onToggleFavorite: (recipe: Recipe) => void, isFavorited: boolean }) => (
     <Card className="flex flex-col overflow-hidden shadow-lg hover:shadow-xl transition-shadow duration-300 relative">
@@ -406,7 +412,7 @@ export default function RecipeRemixerPage() {
                               onChange={(e) => setCuisine(e.target.value)}
                               disabled={isLoading}
                           />
-                          <Select onValueChange={setCategory} value={category} disabled={isLoading}>
+                          <Select onValuechange={setCategory} value={category} disabled={isLoading}>
                             <SelectTrigger>
                               <SelectValue placeholder="Optional: Select a category" />
                             </SelectTrigger>
