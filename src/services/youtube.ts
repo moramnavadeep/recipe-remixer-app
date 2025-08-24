@@ -31,7 +31,9 @@ export async function searchYoutube(query: string): Promise<string> {
     }
 
     console.warn(`No YouTube video found for query: ${query}`);
-    return '';
+    // Fallback to a search results page if no video is found
+    const encodedQuery = encodeURIComponent(`${query} recipe`);
+    return `https://www.youtube.com/results?search_query=${encodedQuery}`;
   } catch (error) {
     console.error('Error searching YouTube:', error);
     // Fallback to a search results page on error
