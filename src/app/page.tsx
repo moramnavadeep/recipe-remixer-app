@@ -48,7 +48,7 @@ const RecipeCard = ({ recipe, onSelect, onToggleFavorite, isFavorited }: { recip
 );
 
 
-export default function RecipeRemixerPage() {
+export default function FreshNCookPage() {
   const [appMode, setAppMode] = useState<AppMode>('suggestions');
 
   const [imagePreview, setImagePreview] = useState<string | null>(null);
@@ -954,5 +954,3 @@ export default function RecipeRemixerPage() {
     </TooltipProvider>
   );
 }
-
-    
