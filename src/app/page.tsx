@@ -5,7 +5,7 @@ import React, { useState, useTransition, ChangeEvent, useRef, useEffect } from '
 import Image from 'next/image';
 import { handleExtractIngredients, handleSuggestRecipes, handleGenerateImage, handleDetectSpoilage, handleSendExpirationAlerts, handleGenerateRecipePlan, handleGenerateRecipeAudio, handleTranslateRecipe } from '@/app/actions';
 import { useToast } from '@/hooks/use-toast';
-import { Leaf, Upload, ChefHat, X, Loader2, Plus, Sparkles, AlertCircle, RotateCcw, Clock, Microscope, Star, Bell, Heart, Bot, ClipboardCheck, Video, Camera, ArrowLeft, Trash2, Info, History, Languages, Mic, Film, Translate, User, HeartHandshake } from 'lucide-react';
+import { Leaf, Upload, ChefHat, X, Loader2, Plus, Sparkles, AlertCircle, RotateCcw, Clock, Microscope, Star, Bell, Heart, Bot, ClipboardCheck, Video, Camera, ArrowLeft, Trash2, Info, History, Languages, Mic, Film, Translate, User, HeartHandshake, MapPin, School, Hospital, HandHeart } from 'lucide-react';
 import { format, parseISO } from 'date-fns';
 import { useRouter } from 'next/navigation';
 
@@ -19,7 +19,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Card, CardContent, CardHeader, CardTitle, CardFooter } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
-import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from '@/components/ui/dialog';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
@@ -86,6 +86,8 @@ export default function FreshNCookPage() {
   
   const [spoilageCheck, setSpoilageCheck] = useState<{ ingredient: Ingredient | null, result: DetectSpoiledVegetableOutput | null, error: string | null }>({ ingredient: null, result: null, error: null });
   const [spoilageDialogOpen, setSpoilageDialogOpen] = useState(false);
+  const [communityHubOpen, setCommunityHubOpen] = useState(false);
+  const [isFindingDonations, setIsFindingDonations] = useState(false);
   const [hasCameraPermission, setHasCameraPermission] = useState<boolean | null>(null);
   const [cameraStream, setCameraStream] = useState<MediaStream | null>(null);
   const videoRef = useRef<HTMLVideoElement>(null);
@@ -453,6 +455,15 @@ export default function FreshNCookPage() {
         }
     });
   };
+  
+  const onFindDonations = () => {
+    setCommunityHubOpen(true);
+    setIsFindingDonations(true);
+    // Simulate API call
+    setTimeout(() => {
+      setIsFindingDonations(false);
+    }, 1500);
+  };
 
   useEffect(() => {
     const newRecipes = recipes.filter(recipe => !processedRecipeNames.current.has(recipe.name));
@@ -556,10 +567,7 @@ export default function FreshNCookPage() {
                     </CardHeader>
                     <CardContent className="p-8 pt-2 flex flex-col items-center justify-center text-center space-y-4 h-[21.5rem]">
                         <p className="text-muted-foreground">Have extra food? Find a local charity, school, or hospital to donate it to.</p>
-                        <Button 
-                            className="w-full"
-                            onClick={() => toast({ title: 'Coming Soon!', description: 'This feature to find local donation centers is under development.'})}
-                        >
+                        <Button className="w-full" onClick={onFindDonations}>
                             Find Nearby Donation Centers
                         </Button>
                     </CardContent>
@@ -970,6 +978,74 @@ export default function FreshNCookPage() {
                     </>
                   )}
               </div>
+          </DialogContent>
+        </Dialog>
+
+        <Dialog open={communityHubOpen} onOpenChange={setCommunityHubOpen}>
+          <DialogContent className="max-w-lg">
+            <DialogHeader>
+              <DialogTitle className="font-headline text-2xl flex items-center gap-3">
+                <MapPin className="h-6 w-6 text-primary" />
+                Nearby Donation Centers
+              </DialogTitle>
+              <DialogDescription>
+                Here are some organizations nearby where you can donate your surplus food.
+              </DialogDescription>
+            </DialogHeader>
+            {isFindingDonations ? (
+              <div className="flex items-center justify-center h-48">
+                <Loader2 className="h-8 w-8 animate-spin text-muted-foreground" />
+                <p className="ml-4 text-muted-foreground">Finding nearby locations...</p>
+              </div>
+            ) : (
+              <div className="space-y-4 max-h-[60vh] overflow-y-auto pr-2">
+                {/* This is a mocked list. A real implementation would fetch this data. */}
+                <Card>
+                  <CardHeader className="flex flex-row items-start gap-4 p-4">
+                    <div className="bg-primary/10 text-primary p-3 rounded-full">
+                        <Hospital className="h-6 w-6" />
+                    </div>
+                    <div>
+                      <CardTitle className="text-lg">City General Hospital</CardTitle>
+                      <p className="text-sm text-muted-foreground">123 Health St, Anytown, USA</p>
+                    </div>
+                  </CardHeader>
+                </Card>
+                <Card>
+                  <CardHeader className="flex flex-row items-start gap-4 p-4">
+                    <div className="bg-primary/10 text-primary p-3 rounded-full">
+                        <HandHeart className="h-6 w-6" />
+                    </div>
+                    <div>
+                      <CardTitle className="text-lg">Community Food Bank</CardTitle>
+                      <p className="text-sm text-muted-foreground">456 Giving Ave, Anytown, USA</p>
+                    </div>
+                  </CardHeader>
+                </Card>
+                <Card>
+                  <CardHeader className="flex flex-row items-start gap-4 p-4">
+                    <div className="bg-primary/10 text-primary p-3 rounded-full">
+                        <School className="h-6 w-6" />
+                    </div>
+                    <div>
+                      <CardTitle className="text-lg">Elm Street Elementary</CardTitle>
+                      <p className="text-sm text-muted-foreground">789 Learning Rd, Anytown, USA</p>
+                    </div>
+                  </CardHeader>
+                </Card>
+                 <Card>
+                  <CardHeader className="flex flex-row items-start gap-4 p-4">
+                    <div className="bg-primary/10 text-primary p-3 rounded-full">
+                        <HandHeart className="h-6 w-6" />
+                    </div>
+                    <div>
+                      <CardTitle className="text-lg">Good Samaritan Shelter</CardTitle>
+                      <p className="text-sm text-muted-foreground">101 Help St, Anytown, USA</p>
+                    </div>
+                  </CardHeader>
+                </Card>
+              </div>
+            )}
           </DialogContent>
         </Dialog>
       </div>
