@@ -57,6 +57,7 @@ export default function RecipeRemixerPage() {
   const [hasCameraPermission, setHasCameraPermission] = useState<boolean | null>(null);
   const videoRef = useRef<HTMLVideoElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
+  const [scannerVegetableName, setScannerVegetableName] = useState('');
 
   // Load favorites from localStorage on initial render
   useEffect(() => {
@@ -262,19 +263,19 @@ export default function RecipeRemixerPage() {
         if (result.isSpoiled) {
           toast({
             title: "Ingredient Update",
-            description: `One ${ingredientToUpdate.name} was marked as spoiled and its quantity was reduced.`,
+            description: `The ${ingredientToUpdate.name} was marked as spoiled. If it was in your list, its quantity was reduced.`,
             variant: "destructive"
           });
           setIngredients(prev => {
-            const ingredientInState = prev.find(ing => ing.name === ingredientToUpdate.name);
+            const ingredientInState = prev.find(ing => ing.name.toLowerCase() === ingredientToUpdate.name.toLowerCase());
             if (ingredientInState) {
               const newQuantity = ingredientInState.quantity - 1;
               if (newQuantity > 0) {
                 return prev.map(ing => 
-                  ing.name === ingredientToUpdate.name ? { ...ing, quantity: newQuantity } : ing
+                  ing.name.toLowerCase() === ingredientToUpdate.name.toLowerCase() ? { ...ing, quantity: newQuantity } : ing
                 );
               } else {
-                return prev.filter(ing => ing.name !== ingredientToUpdate.name);
+                return prev.filter(ing => ing.name.toLowerCase() !== ingredientToUpdate.name.toLowerCase());
               }
             }
             return prev;
@@ -400,23 +401,49 @@ export default function RecipeRemixerPage() {
           )}
 
           {!imagePreview && (
-            <Card className="text-center shadow-lg hover:shadow-xl transition-shadow duration-300">
-              <CardHeader>
-                <CardTitle className="font-headline text-3xl flex items-center justify-center gap-3">
-                  <ChefHat className="h-8 w-8 text-primary" />
-                  <span>Turn Receipts into Recipes</span>
-                </CardTitle>
-              </CardHeader>
-              <CardContent className="p-8">
-                <Label htmlFor="receipt-upload" className="flex flex-col items-center justify-center w-full h-64 border-2 border-dashed rounded-lg cursor-pointer bg-secondary hover:bg-muted transition-colors">
-                    <div className="flex flex-col items-center justify-center pt-5 pb-6">
-                        <Upload className="w-10 h-10 mb-3 text-muted-foreground" />
-                        <p className="mb-2 text-sm text-muted-foreground"><span className="font-semibold">Click to upload</span> or drag and drop</p>
-                        <p className="text-xs text-muted-foreground">PNG, JPG, or WEBP</p>
-                    </div>
-                    <Input id="receipt-upload" type="file" className="hidden" onChange={handleFileChange} accept="image/png, image/jpeg, image/webp" ref={fileInputRef} />
-                </Label>
-              </CardContent>
+            <Card className="shadow-lg hover:shadow-xl transition-shadow duration-300">
+                <Tabs defaultValue="receipt" className="w-full">
+                    <CardHeader>
+                        <CardTitle className="font-headline text-3xl flex items-center justify-center gap-3">
+                            <ChefHat className="h-8 w-8 text-primary" />
+                            <span>What do you want to do?</span>
+                        </CardTitle>
+                         <TabsList className="grid w-full grid-cols-2 mt-4">
+                            <TabsTrigger value="receipt">Receipt Upload</TabsTrigger>
+                            <TabsTrigger value="scanner">Vegetable Scanner</TabsTrigger>
+                        </TabsList>
+                    </CardHeader>
+                    <TabsContent value="receipt">
+                        <CardContent className="p-8 pt-2">
+                            <Label htmlFor="receipt-upload" className="flex flex-col items-center justify-center w-full h-64 border-2 border-dashed rounded-lg cursor-pointer bg-secondary hover:bg-muted transition-colors">
+                                <div className="flex flex-col items-center justify-center pt-5 pb-6">
+                                    <Upload className="w-10 h-10 mb-3 text-muted-foreground" />
+                                    <p className="mb-2 text-sm text-muted-foreground"><span className="font-semibold">Click to upload</span> or drag and drop</p>
+                                    <p className="text-xs text-muted-foreground">PNG, JPG, or WEBP</p>
+                                </div>
+                                <Input id="receipt-upload" type="file" className="hidden" onChange={handleFileChange} accept="image/png, image/jpeg, image/webp" ref={fileInputRef} />
+                            </Label>
+                        </CardContent>
+                    </TabsContent>
+                    <TabsContent value="scanner">
+                         <CardContent className="p-8 pt-2 space-y-4">
+                            <p className="text-center text-muted-foreground">Check if a vegetable is fresh or spoiled using your camera.</p>
+                            <Input 
+                                placeholder="Enter vegetable name (e.g., Tomato)" 
+                                value={scannerVegetableName}
+                                onChange={(e) => setScannerVegetableName(e.target.value)}
+                            />
+                            <Button 
+                                className="w-full"
+                                disabled={!scannerVegetableName}
+                                onClick={() => setSpoilageCheck({ ingredient: { name: scannerVegetableName, quantity: 1 }, result: null, error: null })}
+                            >
+                                <Camera className="mr-2 h-4 w-4" />
+                                Start Scanner
+                            </Button>
+                         </CardContent>
+                    </TabsContent>
+                </Tabs>
             </Card>
           )}
 
