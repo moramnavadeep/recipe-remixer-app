@@ -526,25 +526,45 @@ export default function FreshNCookPage() {
             )}
 
             {!imagePreview && (
-              <Card className="shadow-lg hover:shadow-xl transition-shadow duration-300">
-                  <CardHeader>
-                      <CardTitle className="font-headline text-3xl flex items-center justify-center gap-3">
-                          <ChefHat className="h-8 w-8 text-primary" />
-                          <span>Upload a Receipt</span>
-                      </CardTitle>
-                       <p className="text-center text-muted-foreground pt-2">Upload a photo of your grocery receipt to get started.</p>
-                  </CardHeader>
-                  <CardContent className="p-8 pt-2">
-                      <Label htmlFor="receipt-upload" className="flex flex-col items-center justify-center w-full h-64 border-2 border-dashed rounded-lg cursor-pointer bg-secondary hover:bg-muted transition-colors">
-                          <div className="flex flex-col items-center justify-center pt-5 pb-6">
-                              <Upload className="w-10 h-10 mb-3 text-muted-foreground" />
-                              <p className="mb-2 text-sm text-muted-foreground"><span className="font-semibold">Click to upload</span> or drag and drop</p>
-                              <p className="text-xs text-muted-foreground">PNG, JPG, or WEBP</p>
-                          </div>
-                          <Input id="receipt-upload" type="file" className="hidden" onChange={handleFileChange} accept="image/png, image/jpeg, image/webp" ref={fileInputRef} />
-                      </Label>
-                  </CardContent>
-              </Card>
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-8 items-start">
+                  <Card className="shadow-lg hover:shadow-xl transition-shadow duration-300">
+                      <CardHeader>
+                          <CardTitle className="font-headline text-3xl flex items-center justify-center gap-3">
+                              <ChefHat className="h-8 w-8 text-primary" />
+                              <span>Upload a Receipt</span>
+                          </CardTitle>
+                           <p className="text-center text-muted-foreground pt-2">Upload a photo of your grocery receipt to get started.</p>
+                      </CardHeader>
+                      <CardContent className="p-8 pt-2">
+                          <Label htmlFor="receipt-upload" className="flex flex-col items-center justify-center w-full h-64 border-2 border-dashed rounded-lg cursor-pointer bg-secondary hover:bg-muted transition-colors">
+                              <div className="flex flex-col items-center justify-center pt-5 pb-6">
+                                  <Upload className="w-10 h-10 mb-3 text-muted-foreground" />
+                                  <p className="mb-2 text-sm text-muted-foreground"><span className="font-semibold">Click to upload</span> or drag and drop</p>
+                                  <p className="text-xs text-muted-foreground">PNG, JPG, or WEBP</p>
+                              </div>
+                              <Input id="receipt-upload" type="file" className="hidden" onChange={handleFileChange} accept="image/png, image/jpeg, image/webp" ref={fileInputRef} />
+                          </Label>
+                      </CardContent>
+                  </Card>
+                   <Card className="shadow-lg hover:shadow-xl transition-shadow duration-300">
+                    <CardHeader>
+                        <CardTitle className="font-headline text-3xl flex items-center justify-center gap-3">
+                            <HeartHandshake className="h-8 w-8 text-primary" />
+                            Community Hub
+                        </CardTitle>
+                         <p className="text-center text-muted-foreground pt-2">Share your surplus food with those in need.</p>
+                    </CardHeader>
+                    <CardContent className="p-8 pt-2 flex flex-col items-center justify-center text-center space-y-4 h-[21.5rem]">
+                        <p className="text-muted-foreground">Have extra food? Find a local charity, school, or hospital to donate it to.</p>
+                        <Button 
+                            className="w-full"
+                            onClick={() => toast({ title: 'Coming Soon!', description: 'This feature to find local donation centers is under development.'})}
+                        >
+                            Find Nearby Donation Centers
+                        </Button>
+                    </CardContent>
+                </Card>
+              </div>
             )}
 
             {imagePreview && ingredients.length === 0 && (
@@ -563,8 +583,8 @@ export default function FreshNCookPage() {
             )}
 
             {ingredients.length > 0 && recipes.length === 0 && !recipePlan && (
-              <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-                <Card className="shadow-lg lg:col-span-2">
+              <div className="grid grid-cols-1 gap-6">
+                <Card className="shadow-lg">
                     <CardHeader className="flex flex-row items-center justify-between">
                         <CardTitle className="font-headline text-2xl">Your Ingredients</CardTitle>
                         <div className="flex items-center space-x-2">
@@ -708,23 +728,6 @@ export default function FreshNCookPage() {
                                 </div>
                             </div>
                         )}
-                    </CardContent>
-                </Card>
-                <Card className="shadow-lg">
-                    <CardHeader>
-                        <CardTitle className="font-headline text-2xl flex items-center gap-2">
-                            <HeartHandshake className="h-6 w-6 text-primary" />
-                            Community Hub
-                        </CardTitle>
-                    </CardHeader>
-                    <CardContent className="flex flex-col items-center justify-center text-center space-y-4 h-full">
-                        <p className="text-muted-foreground">Have extra food? Find a local charity, school, or hospital to donate it to.</p>
-                        <Button 
-                            className="w-full"
-                            onClick={() => toast({ title: 'Coming Soon!', description: 'This feature to find local donation centers is under development.'})}
-                        >
-                            Find Nearby Donation Centers
-                        </Button>
                     </CardContent>
                 </Card>
               </div>
