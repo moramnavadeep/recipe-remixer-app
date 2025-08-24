@@ -54,10 +54,15 @@ export default function RecipeRemixerPage() {
   const processedRecipeNames = useRef(new Set<string>());
   
   const [spoilageCheck, setSpoilageCheck] = useState<{ ingredient: Ingredient | null, result: DetectSpoiledVegetableOutput | null, error: string | null }>({ ingredient: null, result: null, error: null });
+  const [spoilageDialogOpen, setSpoilageDialogOpen] = useState(false);
   const [hasCameraPermission, setHasCameraPermission] = useState<boolean | null>(null);
   const videoRef = useRef<HTMLVideoElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
-  const [scannerVegetableName, setScannerVegetableName] = useState('');
+  
+  const handleOpenSpoilageDialog = (ingredient: Ingredient) => {
+    setSpoilageCheck({ ingredient, result: null, error: null });
+    setSpoilageDialogOpen(true);
+  };
 
   // Load favorites from localStorage on initial render
   useEffect(() => {
@@ -81,38 +86,39 @@ export default function RecipeRemixerPage() {
   }, [favorites]);
 
   useEffect(() => {
-    if (spoilageCheck.ingredient) {
-      const getCameraPermission = async () => {
-        if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
-            setHasCameraPermission(false);
-            return;
-        }
-        try {
-          const stream = await navigator.mediaDevices.getUserMedia({ video: true });
-          setHasCameraPermission(true);
-          if (videoRef.current) {
-            videoRef.current.srcObject = stream;
-          }
-        } catch (error) {
-          console.error('Error accessing camera:', error);
+    let stream: MediaStream | null = null;
+    const getCameraPermission = async () => {
+      if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
           setHasCameraPermission(false);
-          toast({
-            variant: 'destructive',
-            title: 'Camera Access Denied',
-            description: 'Please enable camera permissions in your browser settings.',
-          });
+          return;
+      }
+      try {
+        stream = await navigator.mediaDevices.getUserMedia({ video: true });
+        setHasCameraPermission(true);
+        if (videoRef.current) {
+          videoRef.current.srcObject = stream;
         }
-      };
+      } catch (error) {
+        console.error('Error accessing camera:', error);
+        setHasCameraPermission(false);
+        toast({
+          variant: 'destructive',
+          title: 'Camera Access Denied',
+          description: 'Please enable camera permissions in your browser settings.',
+        });
+      }
+    };
+    
+    if (spoilageDialogOpen) {
       getCameraPermission();
+    }
 
-      return () => {
-        if (videoRef.current && videoRef.current.srcObject) {
-            const stream = videoRef.current.srcObject as MediaStream;
-            stream.getTracks().forEach(track => track.stop());
-        }
+    return () => {
+      if (stream) {
+          stream.getTracks().forEach(track => track.stop());
       }
     }
-  }, [spoilageCheck.ingredient, toast]);
+  }, [spoilageDialogOpen, toast]);
 
 
   const toggleFavorite = (recipe: Recipe) => {
@@ -426,48 +432,23 @@ export default function RecipeRemixerPage() {
 
           {!imagePreview && (
             <Card className="shadow-lg hover:shadow-xl transition-shadow duration-300">
-                <Tabs defaultValue="receipt" className="w-full">
-                    <CardHeader>
-                        <CardTitle className="font-headline text-3xl flex items-center justify-center gap-3">
-                            <ChefHat className="h-8 w-8 text-primary" />
-                            <span>What do you want to do?</span>
-                        </CardTitle>
-                         <TabsList className="grid w-full grid-cols-2 mt-4">
-                            <TabsTrigger value="receipt">Receipt Upload</TabsTrigger>
-                            <TabsTrigger value="scanner">Vegetable Scanner</TabsTrigger>
-                        </TabsList>
-                    </CardHeader>
-                    <TabsContent value="receipt">
-                        <CardContent className="p-8 pt-2">
-                            <Label htmlFor="receipt-upload" className="flex flex-col items-center justify-center w-full h-64 border-2 border-dashed rounded-lg cursor-pointer bg-secondary hover:bg-muted transition-colors">
-                                <div className="flex flex-col items-center justify-center pt-5 pb-6">
-                                    <Upload className="w-10 h-10 mb-3 text-muted-foreground" />
-                                    <p className="mb-2 text-sm text-muted-foreground"><span className="font-semibold">Click to upload</span> or drag and drop</p>
-                                    <p className="text-xs text-muted-foreground">PNG, JPG, or WEBP</p>
-                                </div>
-                                <Input id="receipt-upload" type="file" className="hidden" onChange={handleFileChange} accept="image/png, image/jpeg, image/webp" ref={fileInputRef} />
-                            </Label>
-                        </CardContent>
-                    </TabsContent>
-                    <TabsContent value="scanner">
-                         <CardContent className="p-8 pt-2 space-y-4">
-                            <p className="text-center text-muted-foreground">Check if a vegetable is fresh or spoiled using your camera.</p>
-                            <Input 
-                                placeholder="Enter vegetable name (e.g., Tomato)" 
-                                value={scannerVegetableName}
-                                onChange={(e) => setScannerVegetableName(e.target.value)}
-                            />
-                            <Button 
-                                className="w-full"
-                                disabled={!scannerVegetableName}
-                                onClick={() => setSpoilageCheck({ ingredient: { name: scannerVegetableName, quantity: 1 }, result: null, error: null })}
-                            >
-                                <Camera className="mr-2 h-4 w-4" />
-                                Start Scanner
-                            </Button>
-                         </CardContent>
-                    </TabsContent>
-                </Tabs>
+                <CardHeader>
+                    <CardTitle className="font-headline text-3xl flex items-center justify-center gap-3">
+                        <ChefHat className="h-8 w-8 text-primary" />
+                        <span>Upload a Receipt</span>
+                    </CardTitle>
+                     <p className="text-center text-muted-foreground pt-2">Upload a photo of your grocery receipt to get started.</p>
+                </CardHeader>
+                <CardContent className="p-8 pt-2">
+                    <Label htmlFor="receipt-upload" className="flex flex-col items-center justify-center w-full h-64 border-2 border-dashed rounded-lg cursor-pointer bg-secondary hover:bg-muted transition-colors">
+                        <div className="flex flex-col items-center justify-center pt-5 pb-6">
+                            <Upload className="w-10 h-10 mb-3 text-muted-foreground" />
+                            <p className="mb-2 text-sm text-muted-foreground"><span className="font-semibold">Click to upload</span> or drag and drop</p>
+                            <p className="text-xs text-muted-foreground">PNG, JPG, or WEBP</p>
+                        </div>
+                        <Input id="receipt-upload" type="file" className="hidden" onChange={handleFileChange} accept="image/png, image/jpeg, image/webp" ref={fileInputRef} />
+                    </Label>
+                </CardContent>
             </Card>
           )}
 
@@ -512,7 +493,7 @@ export default function RecipeRemixerPage() {
                                             </span>
                                           )}
                                           {(ingredient.shelfLife) && (
-                                            <button onClick={() => setSpoilageCheck({ ingredient, result: null, error: null })} className="ml-1 rounded-full hover:bg-black/20 p-0.5" title="Check Freshness">
+                                            <button onClick={() => handleOpenSpoilageDialog(ingredient)} className="ml-1 rounded-full hover:bg-black/20 p-0.5" title="Check Freshness">
                                               <Microscope className="h-3 w-3" />
                                             </button>
                                           )}
@@ -707,7 +688,7 @@ export default function RecipeRemixerPage() {
         </DialogContent>
       </Dialog>
       
-      <Dialog open={!!spoilageCheck.ingredient} onOpenChange={(open) => { if (!open) { setSpoilageCheck({ ingredient: null, result: null, error: null }); setHasCameraPermission(null); }}}>
+      <Dialog open={spoilageDialogOpen} onOpenChange={setSpoilageDialogOpen}>
         <DialogContent className="max-w-md">
             <DialogHeader>
                 <DialogTitle className="font-headline text-2xl">Check Freshness: {spoilageCheck.ingredient?.name}</DialogTitle>
