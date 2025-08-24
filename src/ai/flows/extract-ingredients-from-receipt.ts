@@ -51,9 +51,10 @@ const extractIngredientsPrompt = ai.definePrompt({
 For each item, you MUST provide the following information in a structured format:
 1.  'name': The name of the ingredient.
 2.  'quantity': The quantity of the ingredient from the receipt.
-3.  'shelfLife': A very brief, estimated shelf life AND a preservation tip, combined in one short string. For example: "1-2 weeks (refrigerated). For longer storage, freeze." or "3-5 days. Keep stems in water."
+3.  'shelfLife': A very brief, estimated shelf life. For example: "5-7 days" or "1-2 weeks". DO NOT add extra words.
+4.  'preservationTip': A very brief, actionable tip for preservation. For example: "Refrigerate in a bag" or "Keep in a cool, dark place". Be extremely concise.
 
-IMPORTANT: Keep the 'shelfLife' field extremely concise. Do not write long paragraphs or conversational filler. Only provide the requested data fields.
+IMPORTANT: Do not write long paragraphs or conversational filler. Only provide the requested data fields.
 
 Receipt Image: {{media url=receiptDataUri}}
 `,

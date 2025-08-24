@@ -22,7 +22,8 @@ export type ExtractIngredientsInput = z.infer<typeof ExtractIngredientsInputSche
 const IngredientSchema = z.object({
   name: z.string().describe('The name of the ingredient.'),
   quantity: z.number().describe('The quantity of the ingredient.'),
-  shelfLife: z.string().optional().describe('A combined, brief string for shelf life and preservation tip (e.g., "5-7 days. Refrigerate.").'),
+  shelfLife: z.string().optional().describe('A very brief, estimated shelf life (e.g., "5-7 days").'),
+  preservationTip: z.string().optional().describe('A very brief, actionable preservation tip.'),
   expirationDate: z.string().optional().describe('The calculated expiration date in ISO format.'),
 });
 
