@@ -32,8 +32,6 @@ export default function LoginPage() {
         const provider = new GoogleAuthProvider();
         try {
             const result = await signInWithPopup(auth, provider);
-            // The `useEffect` above will trigger the redirect once `useAuth` updates.
-            // This check is an extra safeguard.
             if (result.user) {
                 router.push('/');
             }
