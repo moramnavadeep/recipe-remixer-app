@@ -1,7 +1,7 @@
 
 'use client';
 
-import { useEffect, useState, useTransition } from 'react';
+import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import Image from 'next/image';
 import { getAuth, onAuthStateChanged, signOut, type User as FirebaseUser } from 'firebase/auth';
@@ -19,28 +19,32 @@ export default function ProfilePage() {
     const { toast } = useToast();
     const auth = getAuth(app);
     
-    const [firebaseUser, setFirebaseUser] = useState<FirebaseUser | null>(null);
     const [userProfile, setUserProfile] = useState<UserProfile | null>(null);
     const [isLoading, setIsLoading] = useState(true);
 
     useEffect(() => {
         const unsubscribe = onAuthStateChanged(auth, async (user) => {
             if (user) {
-                setFirebaseUser(user);
-                // Add a small delay to ensure the Firebase client is ready before fetching data.
-                setTimeout(async () => {
+                try {
                     const profile = await handleGetUserProfile(user.uid);
                     setUserProfile(profile);
+                } catch (error) {
+                    console.error("Failed to fetch user profile:", error);
+                    toast({
+                        variant: 'destructive',
+                        title: 'Error',
+                        description: 'Could not fetch your profile data.'
+                    });
+                } finally {
                     setIsLoading(false);
-                }, 500);
+                }
             } else {
                 router.push('/login');
-                setIsLoading(false);
             }
         });
 
         return () => unsubscribe();
-    }, [auth, router]);
+    }, [auth, router, toast]);
 
     const handleSignOut = async () => {
         try {
@@ -60,12 +64,12 @@ export default function ProfilePage() {
         return (
             <div className="flex min-h-screen items-center justify-center bg-secondary p-4">
                 <Card className="w-full max-w-md">
-                    <CardHeader className="text-center">
-                        <Skeleton className="mx-auto h-24 w-24 rounded-full" />
-                        <Skeleton className="h-8 w-48 mx-auto mt-4" />
-                        <Skeleton className="h-4 w-64 mx-auto mt-2" />
+                    <CardHeader className="text-center items-center">
+                        <Skeleton className="h-24 w-24 rounded-full" />
+                        <Skeleton className="h-8 w-48 mt-4" />
+                        <Skeleton className="h-4 w-64 mt-2" />
                     </CardHeader>
-                    <CardContent className="space-y-4">
+                    <CardContent className="space-y-4 pt-6">
                         <Skeleton className="h-10 w-full" />
                         <Skeleton className="h-10 w-full" />
                     </CardContent>
@@ -74,11 +78,20 @@ export default function ProfilePage() {
         )
     }
 
-    if (!firebaseUser || !userProfile) {
-        // This can happen briefly before redirecting.
+    if (!userProfile) {
         return (
              <div className="flex min-h-screen items-center justify-center bg-secondary p-4">
-                <Loader2 className="h-8 w-8 animate-spin" />
+                <Card className="w-full max-w-md p-8 text-center">
+                    <AlertCircle className="mx-auto h-12 w-12 text-destructive" />
+                    <CardTitle className="mt-4">Profile Not Found</CardTitle>
+                    <CardDescription className="mt-2">
+                        We couldn't load your profile. Please try logging out and back in.
+                    </CardDescription>
+                     <Button onClick={handleSignOut} variant="destructive" className="w-full mt-6">
+                        <LogOut className="mr-2 h-4 w-4" />
+                        Sign Out
+                    </Button>
+                </Card>
              </div>
         );
     }
@@ -86,7 +99,7 @@ export default function ProfilePage() {
     return (
         <div className="flex min-h-screen items-center justify-center bg-secondary p-4">
             <Card className="w-full max-w-md">
-                <CardHeader className="text-center">
+                <CardHeader className="text-center items-center">
                     {userProfile.photoURL ? (
                         <Image
                             src={userProfile.photoURL}
@@ -103,7 +116,7 @@ export default function ProfilePage() {
                     <CardTitle className="mt-4 text-2xl font-bold">{userProfile.displayName}</CardTitle>
                     <CardDescription>{userProfile.email}</CardDescription>
                 </CardHeader>
-                <CardContent className="space-y-4">
+                <CardContent className="space-y-4 pt-6">
                     <Button onClick={() => router.push('/')} variant="outline" className="w-full">
                         Back to App
                     </Button>
