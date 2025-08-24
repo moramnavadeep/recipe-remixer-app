@@ -99,24 +99,33 @@ export default function RecipeRemixerPage() {
           return;
         }
         try {
-          stream = await navigator.mediaDevices.getUserMedia({ video: true });
-          setCameraStream(stream);
-          setHasCameraPermission(true);
+          // First, try to get the back camera
+          stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' } });
         } catch (error) {
-          console.error('Error accessing camera:', error);
-          setHasCameraPermission(false);
-          toast({
-            variant: 'destructive',
-            title: 'Camera Access Denied',
-            description: 'Please enable camera permissions in your browser settings.',
-          });
+          console.log("Could not get environment camera, trying default", error);
+          try {
+            // If that fails, fall back to any available camera
+            stream = await navigator.mediaDevices.getUserMedia({ video: true });
+          } catch (e) {
+            console.error('Error accessing camera:', e);
+            setHasCameraPermission(false);
+            toast({
+              variant: 'destructive',
+              title: 'Camera Access Denied',
+              description: 'Please enable camera permissions in your browser settings.',
+            });
+            return;
+          }
         }
+        setCameraStream(stream);
+        setHasCameraPermission(true);
       };
       getCameraPermission();
 
       return () => {
-        if (stream) {
-          stream.getTracks().forEach(track => track.stop());
+        // Stop all tracks in the stream when the component unmounts or dialog closes
+        if (cameraStream) {
+            cameraStream.getTracks().forEach(track => track.stop());
         }
         setCameraStream(null);
       };
