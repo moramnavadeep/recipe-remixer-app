@@ -256,7 +256,7 @@ export default function RecipeRemixerPage() {
       const existingNames = ingredients.map(i => i.name.toLowerCase());
       const ingredientsToAdd = newIngredients
         .filter(item => !existingNames.includes(item.toLowerCase()))
-        .map(name => ({ name, quantity: 1, shelfLife: 'N/A' }));
+        .map(name => ({ name, quantity: 1 }));
       setIngredients(prev => [...prev, ...ingredientsToAdd]);
       setAdditionalIngredient('');
     }
@@ -520,9 +520,6 @@ export default function RecipeRemixerPage() {
                                         <span className="flex items-center gap-2">
                                           {ingredient.name}
                                           {ingredient.quantity > 1 && <span className="text-xs font-bold">x{ingredient.quantity}</span>}
-                                          <button onClick={() => handleOpenSpoilageDialog(ingredient)} className="ml-1 rounded-full hover:bg-black/20 p-0.5" title="Check Freshness">
-                                            <Microscope className="h-3 w-3" />
-                                          </button>
                                         </span>
                                         <button onClick={() => removeIngredient(ingredient.name)} className="ml-2 rounded-full hover:bg-black/20 p-0.5">
                                           <X className="h-3 w-3" />
@@ -531,35 +528,6 @@ export default function RecipeRemixerPage() {
                                     </div>
                                   ))}
                               </div>
-
-                              <Card>
-                                <CardHeader className="p-3">
-                                  <CardTitle className="text-lg flex items-center gap-2">
-                                    <Info className="h-5 w-5 text-primary" />
-                                    Ingredient Freshness
-                                  </CardTitle>
-                                </CardHeader>
-                                <CardContent className="p-3 pt-0">
-                                  <Table>
-                                    <TableHeader>
-                                      <TableRow>
-                                        <TableHead className="w-1/3">Ingredient</TableHead>
-                                        <TableHead className="w-1/3">Shelf Life</TableHead>
-                                        <TableHead className="w-1/3">Preservation Tip</TableHead>
-                                      </TableRow>
-                                    </TableHeader>
-                                    <TableBody>
-                                      {ingredients.map((ingredient, index) => (
-                                        <TableRow key={index}>
-                                          <TableCell className="font-medium">{ingredient.name}</TableCell>
-                                          <TableCell>{ingredient.shelfLife || 'N/A'}</TableCell>
-                                          <TableCell>{ingredient.preservationTip || 'N/A'}</TableCell>
-                                        </TableRow>
-                                      ))}
-                                    </TableBody>
-                                  </Table>
-                                </CardContent>
-                              </Card>
 
                               {Object.keys(spoiledCount).length > 0 && (
                                   <Card>
@@ -620,10 +588,6 @@ export default function RecipeRemixerPage() {
                                 <Button onClick={() => onSuggest()} disabled={isSuggesting} className="w-full text-base py-6">
                                     {isSuggesting ? <Loader2 className="mr-2 h-5 w-5 animate-spin" /> : <ChefHat className="mr-2 h-5 w-5" />}
                                     {isSuggesting ? 'Generating Recipes...' : 'Suggest Recipes'}
-                                </Button>
-                                <Button onClick={onSendAlerts} disabled={isSendingAlert} variant="outline" className="shrink-0">
-                                    {isSendingAlert ? <Loader2 className="h-5 w-5 animate-spin" /> : <Bell className="h-5 w-5" />}
-                                    <span className="sr-only">Send Expiration Alerts</span>
                                 </Button>
                               </div>
                           </>
