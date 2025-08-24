@@ -6,11 +6,14 @@ import { generateRecipeImage } from '@/ai/flows/generate-recipe-image';
 import { detectSpoiledVegetable } from '@/ai/flows/detect-spoiled-vegetable';
 import { prioritizeRecipesByExpiration } from '@/ai/flows/prioritize-recipes-by-expiration';
 import { sendExpirationAlerts } from '@/ai/flows/send-expiration-alerts';
+import { generateRecipePlan } from '@/ai/flows/generate-recipe-plan';
+
 import type { ExtractIngredientsOutput, Ingredient } from '@/ai/types/extract-ingredients-from-receipt';
 import type { SuggestRecipesInput } from '@/ai/types/suggest-recipes-from-ingredients';
 import type { GenerateRecipeImageInput } from '@/ai/types/generate-recipe-image';
 import type { DetectSpoiledVegetableInput } from '@/ai/types/detect-spoiled-vegetable';
 import type { PrioritizeRecipesByExpirationInput } from '@/ai/types/prioritize-recipes-by-expiration';
+import type { GenerateRecipePlanInput } from '@/ai/types/generate-recipe-plan';
 
 export async function handleExtractIngredients(receiptDataUri: string) {
   if (!receiptDataUri || !receiptDataUri.startsWith('data:image/')) {
@@ -54,7 +57,6 @@ export async function handleGenerateImage(recipeName: string) {
     throw new Error('No recipe name provided.');
   }
   const input: GenerateRecipeImageInput = recipeName;
-  // Let the error propagate to be handled by the client
   const output = await generateRecipeImage(input);
   return output;
 }
@@ -89,4 +91,18 @@ export async function handleSendExpirationAlerts(ingredients: Ingredient[]) {
     console.error("Error sending expiration alerts:", error);
     throw new Error(error.message || 'Failed to send expiration alerts.');
   }
+}
+
+export async function handleGenerateRecipePlan(recipeName: string) {
+    if (!recipeName) {
+        throw new Error('Recipe name is required.');
+    }
+    const input: GenerateRecipePlanInput = { recipeName };
+    try {
+        const output = await generateRecipePlan(input);
+        return output;
+    } catch (error) {
+        console.error('Error generating recipe plan:', error);
+        throw new Error('Failed to generate recipe plan. The AI may be experiencing high load. Please try again.');
+    }
 }

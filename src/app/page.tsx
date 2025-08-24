@@ -2,13 +2,14 @@
 
 import { useState, useTransition, ChangeEvent, useRef, useEffect } from 'react';
 import Image from 'next/image';
-import { handleExtractIngredients, handleSuggestRecipes, handleGenerateImage, handleDetectSpoilage, handleSendExpirationAlerts } from '@/app/actions';
+import { handleExtractIngredients, handleSuggestRecipes, handleGenerateImage, handleDetectSpoilage, handleSendExpirationAlerts, handleGenerateRecipePlan } from '@/app/actions';
 import { useToast } from '@/hooks/use-toast';
-import { Leaf, Upload, ChefHat, X, Loader2, Plus, Sparkles, AlertCircle, RotateCcw, Clock, Microscope, Star, Bell, Heart } from 'lucide-react';
+import { Leaf, Upload, ChefHat, X, Loader2, Plus, Sparkles, AlertCircle, RotateCcw, Clock, Microscope, Star, Bell, Heart, Bot, ClipboardCheck } from 'lucide-react';
 
 import type { ExtractIngredientsOutput } from '@/ai/types/extract-ingredients-from-receipt';
 import type { SuggestRecipesOutput } from '@/ai/types/suggest-recipes-from-ingredients';
 import type { DetectSpoiledVegetableOutput } from '@/ai/types/detect-spoiled-vegetable';
+import type { GenerateRecipePlanOutput } from '@/ai/types/generate-recipe-plan';
 
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -19,11 +20,15 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/u
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import { Switch } from '@/components/ui/switch';
 
 type Ingredient = ExtractIngredientsOutput['ingredients'][0];
 type Recipe = SuggestRecipesOutput['recipes'][0];
+type AppMode = 'suggestions' | 'planner';
 
 export default function RecipeRemixerPage() {
+  const [appMode, setAppMode] = useState<AppMode>('suggestions');
+
   const [imagePreview, setImagePreview] = useState<string | null>(null);
   const [ingredients, setIngredients] = useState<Ingredient[]>([]);
   const [additionalIngredient, setAdditionalIngredient] = useState('');
@@ -34,11 +39,15 @@ export default function RecipeRemixerPage() {
   const [selectedRecipe, setSelectedRecipe] = useState<Recipe | null>(null);
   const [error, setError] = useState<string | null>(null);
 
+  const [plannerInput, setPlannerInput] = useState('');
+  const [recipePlan, setRecipePlan] = useState<GenerateRecipePlanOutput | null>(null);
+
   const [isExtracting, startExtractTransition] = useTransition();
   const [isSuggesting, startSuggestTransition] = useTransition();
   const [isCheckingSpoilage, startSpoilageCheckTransition] = useTransition();
   const [isSendingAlert, startAlertTransition] = useTransition();
-  const isLoading = isExtracting || isSuggesting;
+  const [isPlanning, startPlanTransition] = useTransition();
+  const isLoading = isExtracting || isSuggesting || isPlanning;
 
   const { toast } = useToast();
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -137,6 +146,20 @@ export default function RecipeRemixerPage() {
     });
   };
 
+  const onGeneratePlan = () => {
+    if (!plannerInput) return;
+    setError(null);
+    setRecipePlan(null);
+    startPlanTransition(async () => {
+        try {
+            const result = await handleGenerateRecipePlan(plannerInput);
+            setRecipePlan(result);
+        } catch (e: any) {
+            setError(e.message || 'An unknown error occurred during plan generation.');
+        }
+    });
+  };
+
   const removeIngredient = (ingredientName: string) => {
     setIngredients(prev => prev.filter((i) => i.name !== ingredientName));
   };
@@ -161,6 +184,8 @@ export default function RecipeRemixerPage() {
     setAdditionalIngredient('');
     setCuisine('');
     setCategory('');
+    setRecipePlan(null);
+    setPlannerInput('');
     if (fileInputRef.current) {
       fileInputRef.current.value = '';
     }
@@ -300,7 +325,7 @@ export default function RecipeRemixerPage() {
               <Leaf className="h-8 w-8 text-primary" />
               <h1 className="text-2xl font-bold tracking-tight font-headline">Recipe Remixer</h1>
             </div>
-            {(imagePreview || recipes.length > 0) && (
+            {(imagePreview || recipes.length > 0 || recipePlan) && (
                 <Button variant="ghost" size="sm" onClick={startOver}>
                     <RotateCcw className="mr-2 h-4 w-4" /> Start Over
                 </Button>
@@ -355,85 +380,150 @@ export default function RecipeRemixerPage() {
             </Card>
           )}
 
-          {ingredients.length > 0 && recipes.length === 0 && (
+          {ingredients.length > 0 && recipes.length === 0 && !recipePlan && (
             <Card className="shadow-lg">
                 <CardHeader className="flex flex-row items-center justify-between">
                     <CardTitle className="font-headline text-2xl">Your Ingredients</CardTitle>
-                    <Button onClick={onSendAlerts} disabled={isSendingAlert} variant="outline" size="sm">
-                        {isSendingAlert ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Bell className="mr-2 h-4 w-4" />}
-                        Send Expiration Alerts
-                    </Button>
+                    <div className="flex items-center space-x-2">
+                        <Label htmlFor="app-mode" className="text-sm font-medium">Suggestions</Label>
+                        <Switch id="app-mode" checked={appMode === 'planner'} onCheckedChange={(checked) => setAppMode(checked ? 'planner' : 'suggestions')} aria-label="Switch to recipe planner mode" />
+                        <Label htmlFor="app-mode" className="text-sm font-medium">Planner</Label>
+                    </div>
                 </CardHeader>
                 <CardContent className="space-y-6">
-                    <div className="flex flex-wrap gap-2 p-4 border rounded-lg bg-secondary min-h-[4rem]">
-                        {ingredients.map((ingredient, index) => (
-                            <Badge key={index} variant="secondary" className="text-base py-1 pl-3 pr-1 text-secondary-foreground bg-white">
-                                <span className="flex items-center gap-2">
-                                  {ingredient.name}
-                                  {ingredient.quantity > 1 && <span className="text-xs font-bold">x{ingredient.quantity}</span>}
-                                  {ingredient.expirationDate && (
-                                    <span className="flex items-center gap-1 text-xs opacity-80">
-                                      <Clock className="h-3 w-3" />
-                                      Expires {new Date(ingredient.expirationDate).toLocaleDateString()}
-                                    </span>
-                                  )}
-                                  {(ingredient.shelfLife) && (
-                                    <button onClick={() => setSpoilageCheck({ ingredient, image: null, result: null, error: null })} className="ml-1 rounded-full hover:bg-black/20 p-0.5" title="Check Freshness">
-                                      <Microscope className="h-3 w-3" />
-                                    </button>
-                                  )}
-                                </span>
-                                <button onClick={() => removeIngredient(ingredient.name)} className="ml-2 rounded-full hover:bg-black/20 p-0.5">
-                                  <X className="h-3 w-3" />
-                                </button>
-                            </Badge>
-                        ))}
-                    </div>
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                        <div className="flex items-center gap-2">
-                            <Input
-                                type="text"
-                                placeholder="Add more items (e.g., olive oil, salt)"
-                                value={additionalIngredient}
-                                onChange={(e) => setAdditionalIngredient(e.target.value)}
-                                onKeyDown={(e) => e.key === 'Enter' && handleAddIngredient()}
-                                disabled={isLoading}
-                            />
-                            <Button onClick={handleAddIngredient} disabled={isLoading || !additionalIngredient} variant="outline" size="icon">
-                                <Plus className="h-4 w-4" />
-                                <span className="sr-only">Add Ingredient</span>
-                            </Button>
+                    {appMode === 'suggestions' ? (
+                        <>
+                            <div className="flex flex-wrap gap-2 p-4 border rounded-lg bg-secondary min-h-[4rem]">
+                                {ingredients.map((ingredient, index) => (
+                                    <Badge key={index} variant="secondary" className="text-base py-1 pl-3 pr-1 text-secondary-foreground bg-white">
+                                        <span className="flex items-center gap-2">
+                                          {ingredient.name}
+                                          {ingredient.quantity > 1 && <span className="text-xs font-bold">x{ingredient.quantity}</span>}
+                                          {ingredient.expirationDate && (
+                                            <span className="flex items-center gap-1 text-xs opacity-80">
+                                              <Clock className="h-3 w-3" />
+                                              Expires {new Date(ingredient.expirationDate).toLocaleDateString()}
+                                            </span>
+                                          )}
+                                          {(ingredient.shelfLife) && (
+                                            <button onClick={() => setSpoilageCheck({ ingredient, image: null, result: null, error: null })} className="ml-1 rounded-full hover:bg-black/20 p-0.5" title="Check Freshness">
+                                              <Microscope className="h-3 w-3" />
+                                            </button>
+                                          )}
+                                        </span>
+                                        <button onClick={() => removeIngredient(ingredient.name)} className="ml-2 rounded-full hover:bg-black/20 p-0.5">
+                                          <X className="h-3 w-3" />
+                                        </button>
+                                    </Badge>
+                                ))}
+                            </div>
+                            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                                <div className="flex items-center gap-2">
+                                    <Input
+                                        type="text"
+                                        placeholder="Add more items (e.g., olive oil, salt)"
+                                        value={additionalIngredient}
+                                        onChange={(e) => setAdditionalIngredient(e.target.value)}
+                                        onKeyDown={(e) => e.key === 'Enter' && handleAddIngredient()}
+                                        disabled={isLoading}
+                                    />
+                                    <Button onClick={handleAddIngredient} disabled={isLoading || !additionalIngredient} variant="outline" size="icon">
+                                        <Plus className="h-4 w-4" />
+                                        <span className="sr-only">Add Ingredient</span>
+                                    </Button>
+                                </div>
+                                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                                  <Input
+                                      type="text"
+                                      placeholder="Optional: Specify a cuisine (e.g., Italian)"
+                                      value={cuisine}
+                                      onChange={(e) => setCuisine(e.target.value)}
+                                      disabled={isLoading}
+                                  />
+                                  <Select onValueChange={setCategory} value={category} disabled={isLoading}>
+                                    <SelectTrigger>
+                                      <SelectValue placeholder="Optional: Select a category" />
+                                    </SelectTrigger>
+                                    <SelectContent>
+                                      <SelectItem value="Breakfast">Breakfast</SelectItem>
+                                      <SelectItem value="Lunch">Lunch</SelectItem>
+                                      <SelectItem value="Dinner">Dinner</SelectItem>
+                                      <SelectItem value="Snack">Snack</SelectItem>
+                                    </SelectContent>
+                                  </Select>
+                                </div>
+                            </div>
+                            <div className="flex items-center gap-4">
+                              <Button onClick={() => onSuggest()} disabled={isSuggesting} className="w-full text-base py-6">
+                                  {isSuggesting ? <Loader2 className="mr-2 h-5 w-5 animate-spin" /> : <ChefHat className="mr-2 h-5 w-5" />}
+                                  {isSuggesting ? 'Generating Recipes...' : 'Suggest Recipes'}
+                              </Button>
+                              <Button onClick={onSendAlerts} disabled={isSendingAlert} variant="outline" className="shrink-0">
+                                  {isSendingAlert ? <Loader2 className="h-5 w-5 animate-spin" /> : <Bell className="h-5 w-5" />}
+                                  <span className="sr-only">Send Expiration Alerts</span>
+                              </Button>
+                            </div>
+                        </>
+                    ) : (
+                        <div className="space-y-4 text-center">
+                            <Bot className="h-12 w-12 mx-auto text-primary" />
+                            <h3 className="text-xl font-headline">Recipe Planner AI</h3>
+                            <p className="text-muted-foreground">What do you want to cook today? Tell me the name of a dish, and I'll generate a full cooking plan for you.</p>
+                             <div className="flex items-center gap-2">
+                                <Input
+                                    type="text"
+                                    placeholder="e.g., Classic Spaghetti Carbonara"
+                                    value={plannerInput}
+                                    onChange={(e) => setPlannerInput(e.target.value)}
+                                    onKeyDown={(e) => e.key === 'Enter' && onGeneratePlan()}
+                                    disabled={isPlanning}
+                                />
+                                <Button onClick={onGeneratePlan} disabled={isPlanning || !plannerInput}>
+                                    {isPlanning ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Sparkles className="mr-2 h-4 w-4" />}
+                                    Generate Plan
+                                </Button>
+                            </div>
                         </div>
-                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                          <Input
-                              type="text"
-                              placeholder="Optional: Specify a cuisine (e.g., Italian)"
-                              value={cuisine}
-                              onChange={(e) => setCuisine(e.target.value)}
-                              disabled={isLoading}
-                          />
-                          <Select onValuechange={setCategory} value={category} disabled={isLoading}>
-                            <SelectTrigger>
-                              <SelectValue placeholder="Optional: Select a category" />
-                            </SelectTrigger>
-                            <SelectContent>
-                              <SelectItem value="Breakfast">Breakfast</SelectItem>
-                              <SelectItem value="Lunch">Lunch</SelectItem>
-                              <SelectItem value="Dinner">Dinner</SelectItem>
-                              <SelectItem value="Snack">Snack</SelectItem>
-                            </SelectContent>
-                          </Select>
+                    )}
+                </CardContent>
+            </Card>
+          )}
+          
+          {recipePlan && (
+            <Card className="shadow-lg">
+                <CardHeader>
+                    <CardTitle className="font-headline text-3xl flex items-center gap-3">
+                        <ClipboardCheck className="h-8 w-8 text-primary" />
+                        {recipePlan.recipeName}
+                    </CardTitle>
+                </CardHeader>
+                <CardContent className="space-y-6">
+                    <p className="text-lg text-muted-foreground italic">{recipePlan.description}</p>
+                    
+                    <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+                        <div className="md:col-span-1">
+                            <h3 className="font-bold text-xl mb-3 border-b pb-2">Ingredients</h3>
+                            <ul className="list-disc list-inside space-y-1">
+                                {recipePlan.ingredients.map((ing, i) => <li key={i}>{ing}</li>)}
+                            </ul>
+                        </div>
+                        <div className="md:col-span-2">
+                             <h3 className="font-bold text-xl mb-3 border-b pb-2">Cooking Steps</h3>
+                             <div className="space-y-4">
+                                {recipePlan.steps.map((step, i) => (
+                                    <div key={i}>
+                                        <h4 className="font-bold text-lg">{i + 1}. {step.stepTitle}</h4>
+                                        <p className="pl-4 text-muted-foreground">{step.instructions}</p>
+                                    </div>
+                                ))}
+                             </div>
                         </div>
                     </div>
-                    <Button onClick={() => onSuggest()} disabled={isSuggesting} className="w-full text-base py-6">
-                        {isSuggesting ? <Loader2 className="mr-2 h-5 w-5 animate-spin" /> : <ChefHat className="mr-2 h-5 w-5" />}
-                        {isSuggesting ? 'Generating Recipes...' : 'Suggest Recipes'}
-                    </Button>
                 </CardContent>
             </Card>
           )}
 
-          {(recipes.length > 0 || favorites.length > 0) && (
+          {(recipes.length > 0 || favorites.length > 0) && appMode === 'suggestions' && !recipePlan && (
             <Tabs defaultValue="suggestions" className="w-full">
               <TabsList className="grid w-full grid-cols-2">
                 <TabsTrigger value="suggestions">Suggestions</TabsTrigger>
