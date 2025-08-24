@@ -19,24 +19,43 @@ export async function searchYoutube(query: string): Promise<string> {
   }
 
   try {
-    const response = await youtube.search.list({
+    const searchResponse = await youtube.search.list({
       part: 'snippet',
       q: searchQuery,
       type: 'video',
       videoEmbeddable: 'true',
-      maxResults: 1,
+      videoSyndicated: 'true', // Only search for videos that can be played outside of YouTube
+      maxResults: 5, // Get a few results to check
     });
 
-    const items = response.data.items;
-    if (items && items.length > 0 && items[0].id?.videoId) {
-      return `https://www.youtube.com/watch?v=${items[0].id.videoId}`;
-    }
+    const searchItems = searchResponse.data.items;
+    if (searchItems && searchItems.length > 0) {
+      const videoIds = searchItems.map(item => item.id?.videoId).filter((id): id is string => !!id);
 
-    console.warn(`No relevant YouTube video found for query: "${query}". Falling back to search URL.`);
+      if (videoIds.length > 0) {
+        const videoDetailsResponse = await youtube.videos.list({
+            part: 'status',
+            id: videoIds,
+        });
+
+        const videoItems = videoDetailsResponse.data.items;
+        if (videoItems) {
+            for (const video of videoItems) {
+                if (video.status?.privacyStatus === 'public' && video.status?.embeddable) {
+                    return `https://www.youtube.com/watch?v=${video.id}`;
+                }
+            }
+        }
+      }
+    }
+    
+    // If no suitable video was found in the loop
+    console.warn(`No public, embeddable YouTube video found for query: "${query}". Falling back to search URL.`);
     return fallbackUrl;
+
   } catch (error) {
     console.error('Error searching YouTube:', error);
-    // Fallback to a search results page on error
+    // Fallback to a search results page on any error
     return fallbackUrl;
   }
 }
