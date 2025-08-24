@@ -11,7 +11,7 @@ import { useToast } from '@/hooks/use-toast';
 import type { UserProfile } from '@/types/user';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
-import { LogOut, Loader2, User as UserIcon } from 'lucide-react';
+import { LogOut, Loader2, User as UserIcon, AlertCircle } from 'lucide-react';
 import { Skeleton } from '@/components/ui/skeleton';
 
 export default function ProfilePage() {
