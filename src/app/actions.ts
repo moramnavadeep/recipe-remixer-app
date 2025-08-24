@@ -144,8 +144,8 @@ export async function handleCreateUser(user: { uid: string; email: string | null
         throw new Error("Invalid user data provided.");
     }
     const userRef = doc(db, 'users', user.uid);
-    const userDoc = await getDoc(userRef);
-
+    
+    // This data will be used to create or update the document
     const userData: Partial<UserProfile> = {
         uid: user.uid,
         email: user.email || '',
@@ -153,18 +153,24 @@ export async function handleCreateUser(user: { uid: string; email: string | null
         photoURL: user.photoURL || '',
     };
     
+    // We'll use setDoc with merge: true.
+    // This creates the doc if it doesn't exist, and updates it if it does.
+    // We also want to set the `createdAt` and `location` fields only on creation.
+    const userDoc = await getDoc(userRef);
     if (!userDoc.exists()) {
-        // If the document does not exist, create it with a createdAt timestamp.
+        // If the document does not exist, create it with initial fields.
         await setDoc(userRef, {
             ...userData,
             location: null,
             createdAt: new Date().toISOString(),
         });
     } else {
-        // If the document exists, update it, but don't overwrite createdAt or location.
+        // If the document exists, just merge the basic profile info.
+        // This won't overwrite `location` or `createdAt`.
         await setDoc(userRef, userData, { merge: true });
     }
 }
+
 
 export async function handleGetUserProfile(uid: string): Promise<UserProfile | null> {
     if (!uid) return null;

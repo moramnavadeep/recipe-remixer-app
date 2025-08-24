@@ -56,7 +56,7 @@ export default function LoginPage() {
       await handleCreateUser({
         uid: user.uid,
         email: user.email,
-        displayName: user.displayName,
+        displayName: values.displayName, // Pass explicitly
         photoURL: user.photoURL,
       });
 
@@ -69,7 +69,7 @@ export default function LoginPage() {
         title: 'Sign Up Failed',
         description: error.code === 'auth/email-already-in-use' 
             ? 'This email is already registered.' 
-            : error.message,
+            : 'An unexpected error occurred. Please try again.',
       });
     } finally {
       setIsLoading(false);
@@ -94,10 +94,22 @@ export default function LoginPage() {
       router.push('/');
     } catch (error: any) {
        console.error("Firebase login error:", error);
+       let description = 'An unexpected error occurred. Please try again.';
+       switch (error.code) {
+         case 'auth/user-not-found':
+           description = 'No account found with this email. Please sign up first.';
+           break;
+         case 'auth/wrong-password':
+           description = 'Incorrect password. Please try again.';
+           break;
+         case 'auth/invalid-credential':
+             description = 'Invalid email or password. Please try again.';
+             break;
+       }
        toast({
         variant: 'destructive',
         title: 'Login Failed',
-        description: 'Invalid email or password. Please try again.',
+        description,
       });
     } finally {
       setIsLoading(false);
