@@ -30,8 +30,6 @@ export async function handleExtractIngredients(receiptDataUri: string): Promise<
   const input = { receiptDataUri };
   try {
     const output = await extractIngredients(input);
-    // The AI might return an empty list if it can't find ingredients, which is not an error.
-    // The UI should handle the case of an empty ingredient list.
     if (!output || !output.ingredients) {
         return { ingredients: [] };
     }
@@ -179,20 +177,6 @@ export async function handleGetUserProfile(uid: string): Promise<UserProfile | n
         return null;
     } catch (error) {
         console.error("Error getting user profile:", error);
-        // Don't throw, just return null. The UI can handle a missing profile.
         return null;
-    }
-}
-
-export async function handleUpdateUserLocation(uid: string, location: Location) {
-    if (!uid || !location) {
-        throw new Error("User ID and location are required.");
-    }
-    const userRef = doc(db, 'users', uid);
-    try {
-        await updateDoc(userRef, { location });
-    } catch (error) {
-        console.error("Error updating user location:", error);
-        throw new Error("Could not update user location in the database.");
     }
 }

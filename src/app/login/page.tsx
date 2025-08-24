@@ -16,7 +16,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from '@/components/ui/form';
 import { Input } from '@/components/ui/input';
-import { Leaf, Loader2 } from 'lucide-react';
+import { Leaf, Loader2, AlertCircle } from 'lucide-react';
 
 const signUpSchema = z.object({
   displayName: z.string().min(2, { message: 'Name must be at least 2 characters.' }),
@@ -51,18 +51,16 @@ export default function LoginPage() {
       const userCredential = await createUserWithEmailAndPassword(auth, values.email, values.password);
       const user = userCredential.user;
       
-      // Update profile with display name
       await updateProfile(user, { displayName: values.displayName });
 
-      // Create user document in Firestore
       await handleCreateUser({
         uid: user.uid,
-        email: user.email || '',
-        displayName: values.displayName,
-        photoURL: user.photoURL || '',
+        email: user.email,
+        displayName: user.displayName,
+        photoURL: user.photoURL,
       });
 
-      toast({ title: 'Sign Up Successful', description: 'Welcome! You can now log in.' });
+      toast({ title: 'Sign Up Successful', description: 'Welcome! Redirecting you now.' });
       router.push('/');
     } catch (error: any) {
       console.error("Firebase sign-up error:", error);
@@ -81,7 +79,17 @@ export default function LoginPage() {
   const handleLogin = async (values: z.infer<typeof loginSchema>) => {
     setIsLoading(true);
     try {
-      await signInWithEmailAndPassword(auth, values.email, values.password);
+      const userCredential = await signInWithEmailAndPassword(auth, values.email, values.password);
+      const user = userCredential.user;
+
+      // Ensure user profile exists on every login
+      await handleCreateUser({
+        uid: user.uid,
+        email: user.email,
+        displayName: user.displayName,
+        photoURL: user.photoURL,
+      });
+
       toast({ title: 'Login Successful', description: 'Welcome back!' });
       router.push('/');
     } catch (error: any) {
