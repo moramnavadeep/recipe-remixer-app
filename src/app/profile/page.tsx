@@ -6,7 +6,7 @@ import { useRouter } from 'next/navigation';
 import Image from 'next/image';
 import { getAuth, onAuthStateChanged, signOut, type User as FirebaseUser } from 'firebase/auth';
 import { app } from '@/lib/firebase';
-import { handleGetUserProfile, handleUpdateUserLocation } from '@/app/actions';
+import { handleGetUserProfile } from '@/app/actions';
 import { useToast } from '@/hooks/use-toast';
 import type { UserProfile } from '@/types/user';
 import { Button } from '@/components/ui/button';
@@ -21,7 +21,6 @@ export default function ProfilePage() {
     
     const [userProfile, setUserProfile] = useState<UserProfile | null>(null);
     const [isLoading, setIsLoading] = useState(true);
-    const [isUpdatingLocation, setIsUpdatingLocation] = useState(false);
 
     useEffect(() => {
         const unsubscribe = onAuthStateChanged(auth, async (user) => {
@@ -47,43 +46,6 @@ export default function ProfilePage() {
         return () => unsubscribe();
     }, [auth, router, toast]);
     
-    const handleUpdateLocation = () => {
-        if (!navigator.geolocation) {
-            toast({
-                variant: 'destructive',
-                title: 'Geolocation Not Supported',
-                description: "Your browser doesn't support location services."
-            });
-            return;
-        }
-
-        setIsUpdatingLocation(true);
-        navigator.geolocation.getCurrentPosition(
-            async (position) => {
-                const { latitude, longitude } = position.coords;
-                try {
-                    if (userProfile) {
-                        await handleUpdateUserLocation(userProfile.uid, { latitude, longitude });
-                        setUserProfile(prev => prev ? { ...prev, location: { latitude, longitude } } : null);
-                        toast({ title: 'Location Updated', description: 'Your location has been saved.' });
-                    }
-                } catch (error: any) {
-                     toast({ variant: 'destructive', title: 'Update Failed', description: error.message });
-                } finally {
-                    setIsUpdatingLocation(false);
-                }
-            },
-            (error) => {
-                toast({
-                    variant: 'destructive',
-                    title: 'Location Access Denied',
-                    description: 'Please enable location permissions in your browser settings.'
-                });
-                setIsUpdatingLocation(false);
-            }
-        );
-    };
-
     const handleSignOut = async () => {
         try {
             await signOut(auth);
@@ -108,7 +70,6 @@ export default function ProfilePage() {
                         <Skeleton className="h-4 w-64 mt-2" />
                     </CardHeader>
                     <CardContent className="space-y-4 pt-6">
-                        <Skeleton className="h-10 w-full" />
                         <Skeleton className="h-10 w-full" />
                         <Skeleton className="h-10 w-full" />
                     </CardContent>
@@ -162,10 +123,6 @@ export default function ProfilePage() {
                     )}
                 </CardHeader>
                 <CardContent className="space-y-4 pt-6">
-                     <Button onClick={handleUpdateLocation} variant="outline" className="w-full" disabled={isUpdatingLocation}>
-                        {isUpdatingLocation ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <MapPin className="mr-2 h-4 w-4" />}
-                        {isUpdatingLocation ? 'Updating...' : 'Update My Location'}
-                    </Button>
                     <Button onClick={() => router.push('/')} variant="outline" className="w-full">
                         Back to App
                     </Button>
