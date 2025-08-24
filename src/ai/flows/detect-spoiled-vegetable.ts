@@ -24,7 +24,7 @@ const prompt = ai.definePrompt({
   output: {schema: DetectSpoiledVegetableOutputSchema},
   prompt: `You are a food safety expert with a specialization in identifying spoiled produce.
   Analyze the image of the vegetable and determine if it is spoiled. Look for clear signs of spoilage like mold, discoloration, mushy texture, or wilting.
-  Provide a clear "yes" or "no" determination for whether it's spoiled, a brief reason for your assessment, and a confidence score between 0 and 1.
+  Provide a clear "yes" or "no" determination for whether it's spoiled, a brief reason for your assessment, and a precise, fine-grained confidence score between 0.0 and 1.0 based on the visual evidence. For example, if the evidence is ambiguous, the score should be closer to 0.5. If signs of spoilage are very clear, it should be closer to 1.0.
   
   Vegetable Name: {{{vegetableName}}}
   Image: {{media url=vegetableImageUri}}
