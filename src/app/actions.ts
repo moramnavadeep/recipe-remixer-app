@@ -1,3 +1,4 @@
+
 'use server';
 
 import { extractIngredients } from '@/ai/flows/extract-ingredients-from-receipt';
@@ -8,8 +9,6 @@ import { sendExpirationAlerts } from '@/ai/flows/send-expiration-alerts';
 import { generateRecipePlan } from '@/ai/flows/generate-recipe-plan';
 import { generateRecipeAudio } from '@/ai/flows/generate-recipe-audio';
 import { translateRecipe } from '@/ai/flows/translate-recipe';
-import { saveActivity } from '@/services/firestore';
-import { auth } from '@/lib/firebase';
 
 import type { ExtractIngredientsOutput } from '@/ai/types/extract-ingredients-from-receipt';
 import type { SuggestRecipesInput, SuggestRecipesOutput, Recipe } from '@/ai/types/suggest-recipes-from-ingredients';
@@ -107,18 +106,6 @@ export async function handleGenerateRecipePlan(recipeName: string) {
     } catch (error) {
         console.error('Error generating recipe plan:', error);
         throw new Error('Failed to generate recipe plan. The AI may be experiencing high load. Please try again.');
-    }
-}
-
-export async function handleSaveActivity(userId: string, activity: { type: string, data: any }) {
-    if (!userId) {
-        throw new Error('User ID is required to save activity.');
-    }
-    try {
-        await saveActivity(userId, activity);
-    } catch (error) {
-        console.error('Error saving activity:', error);
-        // Don't throw error to user, just log it
     }
 }
 
