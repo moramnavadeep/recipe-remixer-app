@@ -5,7 +5,7 @@ import Image from 'next/image';
 import { handleExtractIngredients, handleSuggestRecipes, handleGenerateImage, handleDetectSpoilage, handleSendExpirationAlerts, handleGenerateRecipePlan } from '@/app/actions';
 import { useToast } from '@/hooks/use-toast';
 import { Leaf, Upload, ChefHat, X, Loader2, Plus, Sparkles, AlertCircle, RotateCcw, Clock, Microscope, Star, Bell, Heart, Bot, ClipboardCheck, Video, Camera, ArrowLeft, Trash2, Info, History } from 'lucide-react';
-import { format } from 'date-fns';
+import { format, parseISO } from 'date-fns';
 
 import type { ExtractIngredientsOutput } from '@/ai/types/extract-ingredients-from-receipt';
 import type { SuggestRecipesOutput } from '@/ai/types/suggest-recipes-from-ingredients';
@@ -382,7 +382,6 @@ export default function RecipeRemixerPage() {
   const onSendAlerts = () => {
     startAlertTransition(async () => {
       try {
-        // @ts-ignore
         const message = await handleSendExpirationAlerts(ingredients);
         toast({
           title: 'Alert Status',
@@ -520,8 +519,31 @@ export default function RecipeRemixerPage() {
                                         <span className="flex items-center gap-2">
                                           {ingredient.name}
                                           {ingredient.quantity > 1 && <span className="text-xs font-bold">x{ingredient.quantity}</span>}
+                                           {ingredient.expirationDate && (
+                                                <Tooltip>
+                                                  <TooltipTrigger asChild>
+                                                      <span className="flex items-center gap-1 text-xs text-muted-foreground ml-2">
+                                                          <Clock className="h-3 w-3"/>
+                                                          {format(parseISO(ingredient.expirationDate), 'MMM dd')}
+                                                      </span>
+                                                  </TooltipTrigger>
+                                                  <TooltipContent>
+                                                    <p>Est. Expiration: {format(parseISO(ingredient.expirationDate), 'MMMM dd, yyyy')}</p>
+                                                  </TooltipContent>
+                                                </Tooltip>
+                                            )}
                                         </span>
-                                        <button onClick={() => removeIngredient(ingredient.name)} className="ml-2 rounded-full hover:bg-black/20 p-0.5">
+                                        <Tooltip>
+                                            <TooltipTrigger asChild>
+                                                <button onClick={() => handleOpenSpoilageDialog(ingredient)} className="ml-2 rounded-full hover:bg-black/20 p-0.5">
+                                                    <Microscope className="h-3 w-3" />
+                                                </button>
+                                            </TooltipTrigger>
+                                            <TooltipContent>
+                                                <p>Check Freshness</p>
+                                            </TooltipContent>
+                                        </Tooltip>
+                                        <button onClick={() => removeIngredient(ingredient.name)} className="ml-1 rounded-full hover:bg-black/20 p-0.5">
                                           <X className="h-3 w-3" />
                                         </button>
                                       </Badge>
@@ -589,6 +611,16 @@ export default function RecipeRemixerPage() {
                                     {isSuggesting ? <Loader2 className="mr-2 h-5 w-5 animate-spin" /> : <ChefHat className="mr-2 h-5 w-5" />}
                                     {isSuggesting ? 'Generating Recipes...' : 'Suggest Recipes'}
                                 </Button>
+                                 <Tooltip>
+                                    <TooltipTrigger asChild>
+                                        <Button onClick={onSendAlerts} disabled={isSendingAlert} variant="outline" size="icon" className="h-full">
+                                            {isSendingAlert ? <Loader2 className="h-5 w-5 animate-spin" /> : <Bell className="h-5 w-5" />}
+                                        </Button>
+                                    </TooltipTrigger>
+                                    <TooltipContent>
+                                        <p>Send expiration alert SMS</p>
+                                    </TooltipContent>
+                                </Tooltip>
                               </div>
                           </>
                       ) : (
