@@ -4,7 +4,7 @@ import { useState, useTransition, ChangeEvent, useRef, useEffect } from 'react';
 import Image from 'next/image';
 import { handleExtractIngredients, handleSuggestRecipes, handleGenerateImage, handleDetectSpoilage, handleSendExpirationAlerts, handleGenerateRecipePlan } from '@/app/actions';
 import { useToast } from '@/hooks/use-toast';
-import { Leaf, Upload, ChefHat, X, Loader2, Plus, Sparkles, AlertCircle, RotateCcw, Clock, Microscope, Star, Bell, Heart, Bot, ClipboardCheck, Video, Camera } from 'lucide-react';
+import { Leaf, Upload, ChefHat, X, Loader2, Plus, Sparkles, AlertCircle, RotateCcw, Clock, Microscope, Star, Bell, Heart, Bot, ClipboardCheck, Video, Camera, ArrowLeft } from 'lucide-react';
 
 import type { ExtractIngredientsOutput } from '@/ai/types/extract-ingredients-from-receipt';
 import type { SuggestRecipesOutput } from '@/ai/types/suggest-recipes-from-ingredients';
@@ -230,6 +230,31 @@ export default function RecipeRemixerPage() {
     }
     processedRecipeNames.current.clear();
   };
+
+  const handleBack = () => {
+    setError(null);
+    if (recipePlan) {
+      setRecipePlan(null);
+      setAppMode('suggestions');
+      return;
+    }
+    if (recipes.length > 0) {
+      setRecipes([]);
+      return;
+    }
+    if (ingredients.length > 0) {
+      setIngredients([]);
+      // Don't clear imagePreview so user can re-extract
+      return;
+    }
+    if (imagePreview) {
+      setImagePreview(null);
+      if (fileInputRef.current) {
+        fileInputRef.current.value = '';
+      }
+      return;
+    }
+  };
   
   const getRecipeImageHint = (name: string) => {
     return name.split(' ').slice(0, 2).join(' ').toLowerCase();
@@ -376,9 +401,14 @@ export default function RecipeRemixerPage() {
               <h1 className="text-2xl font-bold tracking-tight font-headline">Recipe Remixer</h1>
             </div>
             {(imagePreview || recipes.length > 0 || recipePlan) && (
+              <div className="flex items-center gap-2">
+                <Button variant="ghost" size="sm" onClick={handleBack}>
+                    <ArrowLeft className="mr-2 h-4 w-4" /> Back
+                </Button>
                 <Button variant="ghost" size="sm" onClick={startOver}>
                     <RotateCcw className="mr-2 h-4 w-4" /> Start Over
                 </Button>
+              </div>
             )}
           </div>
         </div>
