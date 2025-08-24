@@ -27,13 +27,16 @@ export async function handleExtractIngredients(receiptDataUri: string) {
   const input = { receiptDataUri };
   try {
     const output = await extractIngredients(input);
+    // The flow now handles errors by returning an empty list, 
+    // so we can check that here and provide a specific UI error.
     if (!output || !output.ingredients || output.ingredients.length === 0) {
-        return { ingredients: [] };
+        throw new Error('Failed to process receipt. The image might be unclear or not a valid receipt. Please try another image.');
     }
     return output;
   } catch (error) {
     console.error('Error extracting ingredients:', error);
-    throw new Error('Failed to process receipt. The image might be unclear or not a valid receipt. Please try another image.');
+    // Re-throw the specific error from the try block or a generic one
+    throw new Error((error as Error).message || 'An unknown error occurred during ingredient extraction.');
   }
 }
 

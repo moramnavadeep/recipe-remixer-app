@@ -14,16 +14,23 @@ import {
     ExtractIngredientsOutput,
     ExtractIngredientsOutputSchema
 } from '@/ai/types/extract-ingredients-from-receipt';
-import { addDays, format } from 'date-fns';
+import { format } from 'date-fns';
 
 export async function extractIngredients(input: ExtractIngredientsInput): Promise<ExtractIngredientsOutput> {
-    const output = await extractIngredientsFlow(input);
-    
-    if (!output || !output.ingredients) {
+    try {
+        const output = await extractIngredientsFlow(input);
+        
+        if (!output || !output.ingredients) {
+            console.warn("AI returned empty or invalid ingredient data.");
+            return { ingredients: [] };
+        }
+
+        return output;
+    } catch (err) {
+        console.error("Ingredient extraction flow failed:", err, "input:", input);
+        // Return an empty list instead of throwing an error to the UI
         return { ingredients: [] };
     }
-
-    return output;
 }
 
 const extractIngredientsPrompt = ai.definePrompt({
@@ -34,14 +41,14 @@ const extractIngredientsPrompt = ai.definePrompt({
 
 Analyze the receipt image provided. For each food item you identify, you MUST provide the following details:
 
-1.  **name**: The name of the ingredient (e.g., Bell Pepper, Tomato).
-2.  **quantity**: The quantity of the ingredient from the receipt.
+1.  **name**: The name of the ingredient (e.g., Bell Pepper, Tomato). MUST be concise.
+2.  **quantity**: The quantity of the ingredient from the receipt. MUST be a number.
 3.  **expirationDate**: An estimated expiration date based on the ingredient's typical shelf life, assuming it was purchased today. Today's date is {{currentDate}}. Format the date as YYYY-MM-DD.
 
 **IMPORTANT RULES:**
-- ✅ For the expirationDate, provide only the date. Do not add any extra words.
+- ✅ For the expirationDate, provide ONLY the date. Do not add any extra words.
 - ✅ Keep the output for each field extremely concise and readable.
-- ✅ Do not add any conversational text, warnings, or extra paragraphs. Only return the structured data.
+- ✅ DO NOT add any conversational text, warnings, or extra paragraphs. Only return the structured data.
 
 Receipt Image: {{media url=receiptDataUri}}
 `,
