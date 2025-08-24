@@ -5,12 +5,12 @@ import { getFirestore, type Firestore } from "firebase/firestore";
 
 // Your web app's Firebase configuration
 const firebaseConfig = {
-  projectId: "recipe-remixer-kdvyi",
-  appId: "1:131586924581:web:33bd31ee9aa3837615dfcc",
-  storageBucket: "recipe-remixer-kdvyi.firebasestorage.app",
-  apiKey: "AIzaSyB-wl_O0bvU-vJoylqNAjo9NPoupZEoBws",
-  authDomain: "recipe-remixer-kdvyi.firebaseapp.com",
-  messagingSenderId: "131586924581",
+  apiKey: process.env.NEXT_PUBLIC_FIREBASE_API_KEY,
+  authDomain: process.env.NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN,
+  projectId: process.env.NEXT_PUBLIC_FIREBASE_PROJECT_ID,
+  storageBucket: process.env.NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET,
+  messagingSenderId: process.env.NEXT_PUBLIC_FIREBASE_MESSAGING_SENDER_ID,
+  appId: process.env.NEXT_PUBLIC_FIREBASE_APP_ID,
 };
 
 // Initialize Firebase for SSR
