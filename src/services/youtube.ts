@@ -24,8 +24,8 @@ export async function searchYoutube(query: string): Promise<string> {
       q: searchQuery,
       type: 'video',
       videoEmbeddable: 'true',
-      videoSyndicated: 'true', // Only search for videos that can be played outside of YouTube
-      maxResults: 5, // Get a few results to check
+      videoSyndicated: 'true',
+      maxResults: 5,
     });
 
     const searchItems = searchResponse.data.items;
