@@ -175,11 +175,3 @@ export async function handleGetUserProfile(uid: string): Promise<UserProfile | n
         return null;
     }
 }
-
-export async function handleUpdateUserLocation(uid: string, location: Location) {
-    if (!uid || !location) {
-        throw new Error("User ID and location are required.");
-    }
-    const userRef = doc(db, 'users', uid);
-    await setDoc(userRef, { location }, { merge: true });
-}

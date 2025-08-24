@@ -5,7 +5,7 @@ import React, { useState, useTransition, ChangeEvent, useRef, useEffect } from '
 import Image from 'next/image';
 import { handleExtractIngredients, handleSuggestRecipes, handleGenerateImage, handleDetectSpoilage, handleSendExpirationAlerts, handleGenerateRecipePlan, handleGenerateRecipeAudio, handleTranslateRecipe, handleGetUserProfile } from '@/app/actions';
 import { useToast } from '@/hooks/use-toast';
-import { Leaf, Upload, ChefHat, X, Loader2, Plus, Sparkles, AlertCircle, RotateCcw, Clock, Microscope, Star, Bell, Heart, Bot, ClipboardCheck, Video, Camera, ArrowLeft, Trash2, Info, History, Languages, Mic, Film, Translate, User, HeartHandshake, MapPin, School, Hospital, HandHeart } from 'lucide-react';
+import { Leaf, Upload, ChefHat, X, Loader2, Plus, Sparkles, AlertCircle, RotateCcw, Clock, Microscope, Star, Bell, Heart, Bot, ClipboardCheck, Video, Camera, ArrowLeft, Trash2, Info, History, Languages, Mic, Film, Translate, User, HeartHandshake, MapPin, School, Hospital, HandHeart, LocateFixed } from 'lucide-react';
 import { format, parseISO } from 'date-fns';
 import { useRouter } from 'next/navigation';
 import { getAuth, onAuthStateChanged, type User as FirebaseUser } from 'firebase/auth';
@@ -93,6 +93,7 @@ export default function FreshNCookPage() {
   const [spoilageCheck, setSpoilageCheck] = useState<{ ingredient: Ingredient | null, result: DetectSpoiledVegetableOutput | null, error: string | null }>({ ingredient: null, result: null, error: null });
   const [spoilageDialogOpen, setSpoilageDialogOpen] = useState(false);
   const [communityHubOpen, setCommunityHubOpen] = useState(false);
+  const [communityHubState, setCommunityHubState] = useState<'prompt' | 'loading' | 'results' | 'error'>('prompt');
   const [isFindingDonations, setIsFindingDonations] = useState(false);
   const [hasCameraPermission, setHasCameraPermission] = useState<boolean | null>(null);
   const [cameraStream, setCameraStream] = useState<MediaStream | null>(null);
@@ -476,23 +477,30 @@ export default function FreshNCookPage() {
   };
   
   const onFindDonations = () => {
-    if (!currentUser) {
-        toast({
-            variant: 'destructive',
-            title: 'Please log in',
-            description: 'You must be logged in to find donation centers.'
-        });
-        router.push('/login');
-        return;
-    }
     setCommunityHubOpen(true);
-    if (userProfile?.location) {
-        setIsFindingDonations(true);
-        // Simulate API call
-        setTimeout(() => {
-          setIsFindingDonations(false);
-        }, 1500);
+    setCommunityHubState('prompt');
+  };
+
+  const handleGeolocationRequest = () => {
+    if (!navigator.geolocation) {
+      setCommunityHubState('error');
+      return;
     }
+    setCommunityHubState('loading');
+    navigator.geolocation.getCurrentPosition(
+      (position) => {
+        // In a real app, you'd use these coordinates to query an API.
+        // For now, we'll just simulate success.
+        console.log('Location found:', position.coords);
+        setTimeout(() => {
+            setCommunityHubState('results');
+        }, 1500)
+      },
+      (error) => {
+        console.error('Geolocation error:', error);
+        setCommunityHubState('error');
+      }
+    );
   };
 
   useEffect(() => {
@@ -1019,73 +1027,82 @@ export default function FreshNCookPage() {
                 Nearby Donation Centers
               </DialogTitle>
               <DialogDescription>
-                Here are some organizations nearby where you can donate your surplus food. This requires your location to be set in your profile.
+                Find local organizations where you can donate your surplus food.
               </DialogDescription>
             </DialogHeader>
-            {isFindingDonations ? (
-              <div className="flex items-center justify-center h-48">
-                <Loader2 className="h-8 w-8 animate-spin text-muted-foreground" />
-                <p className="ml-4 text-muted-foreground">Finding nearby locations...</p>
-              </div>
-            ) : userProfile?.location ? (
-              <div className="space-y-4 max-h-[60vh] overflow-y-auto pr-2">
-                {/* This is a mocked list. A real implementation would fetch this data. */}
-                <Card>
-                  <CardHeader className="flex flex-row items-start gap-4 p-4">
-                    <div className="bg-primary/10 text-primary p-3 rounded-full">
-                        <Hospital className="h-6 w-6" />
-                    </div>
-                    <div>
-                      <CardTitle className="text-lg">City General Hospital</CardTitle>
-                      <p className="text-sm text-muted-foreground">123 Health St, Anytown, USA</p>
-                    </div>
-                  </CardHeader>
-                </Card>
-                <Card>
-                  <CardHeader className="flex flex-row items-start gap-4 p-4">
-                    <div className="bg-primary/10 text-primary p-3 rounded-full">
-                        <HandHeart className="h-6 w-6" />
-                    </div>
-                    <div>
-                      <CardTitle className="text-lg">Community Food Bank</CardTitle>
-                      <p className="text-sm text-muted-foreground">456 Giving Ave, Anytown, USA</p>
-                    </div>
-                  </CardHeader>
-                </Card>
-                <Card>
-                  <CardHeader className="flex flex-row items-start gap-4 p-4">
-                    <div className="bg-primary/10 text-primary p-3 rounded-full">
-                        <School className="h-6 w-6" />
-                    </div>
-                    <div>
-                      <CardTitle className="text-lg">Elm Street Elementary</CardTitle>
-                      <p className="text-sm text-muted-foreground">789 Learning Rd, Anytown, USA</p>
-                    </div>
-                  </CardHeader>
-                </Card>
-                 <Card>
-                  <CardHeader className="flex flex-row items-start gap-4 p-4">
-                    <div className="bg-primary/10 text-primary p-3 rounded-full">
-                        <HandHeart className="h-6 w-6" />
-                    </div>
-                    <div>
-                      <CardTitle className="text-lg">Good Samaritan Shelter</CardTitle>
-                      <p className="text-sm text-muted-foreground">101 Help St, Anytown, USA</p>
-                    </div>
-                  </CardHeader>
-                </Card>
-              </div>
-            ) : (
-                <div className="text-center py-8">
-                    <p className="text-muted-foreground mb-4">Please set your location in your profile to find nearby donation centers.</p>
-                    <Button onClick={() => {
-                        router.push('/profile');
-                        setCommunityHubOpen(false);
-                    }}>
-                        Go to Profile
+            <div className="py-4">
+              {communityHubState === 'prompt' && (
+                <div className="text-center space-y-4">
+                    <p className="text-muted-foreground">To find nearby centers, we need to access your current location.</p>
+                    <Button onClick={handleGeolocationRequest}>
+                        <LocateFixed className="mr-2 h-4 w-4" />
+                        Use My Current Location
                     </Button>
                 </div>
-            )}
+              )}
+              {communityHubState === 'loading' && (
+                <div className="flex items-center justify-center h-32">
+                  <Loader2 className="h-8 w-8 animate-spin text-muted-foreground" />
+                  <p className="ml-4 text-muted-foreground">Finding nearby locations...</p>
+                </div>
+              )}
+              {communityHubState === 'error' && (
+                 <Alert variant="destructive">
+                    <AlertCircle className="h-4 w-4" />
+                    <AlertTitle>Location Access Failed</AlertTitle>
+                    <AlertDescription>We couldn't access your location. Please ensure you have granted permission in your browser and try again.</AlertDescription>
+                </Alert>
+              )}
+              {communityHubState === 'results' && (
+                <div className="space-y-4 max-h-[60vh] overflow-y-auto pr-2">
+                  {/* This is a mocked list. A real implementation would fetch this data. */}
+                  <Card>
+                    <CardHeader className="flex flex-row items-start gap-4 p-4">
+                      <div className="bg-primary/10 text-primary p-3 rounded-full">
+                          <Hospital className="h-6 w-6" />
+                      </div>
+                      <div>
+                        <CardTitle className="text-lg">City General Hospital</CardTitle>
+                        <p className="text-sm text-muted-foreground">123 Health St, Anytown, USA</p>
+                      </div>
+                    </CardHeader>
+                  </Card>
+                  <Card>
+                    <CardHeader className="flex flex-row items-start gap-4 p-4">
+                      <div className="bg-primary/10 text-primary p-3 rounded-full">
+                          <HandHeart className="h-6 w-6" />
+                      </div>
+                      <div>
+                        <CardTitle className="text-lg">Community Food Bank</CardTitle>
+                        <p className="text-sm text-muted-foreground">456 Giving Ave, Anytown, USA</p>
+                      </div>
+                    </CardHeader>
+                  </Card>
+                  <Card>
+                    <CardHeader className="flex flex-row items-start gap-4 p-4">
+                      <div className="bg-primary/10 text-primary p-3 rounded-full">
+                          <School className="h-6 w-6" />
+                      </div>
+                      <div>
+                        <CardTitle className="text-lg">Elm Street Elementary</CardTitle>
+                        <p className="text-sm text-muted-foreground">789 Learning Rd, Anytown, USA</p>
+                      </div>
+                    </CardHeader>
+                  </Card>
+                   <Card>
+                    <CardHeader className="flex flex-row items-start gap-4 p-4">
+                      <div className="bg-primary/10 text-primary p-3 rounded-full">
+                          <HandHeart className="h-6 w-6" />
+                      </div>
+                      <div>
+                        <CardTitle className="text-lg">Good Samaritan Shelter</CardTitle>
+                        <p className="text-sm text-muted-foreground">101 Help St, Anytown, USA</p>
+                      </div>
+                    </CardHeader>
+                  </Card>
+                </div>
+              )}
+            </div>
           </DialogContent>
         </Dialog>
       </div>
