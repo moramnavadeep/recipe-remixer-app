@@ -4,7 +4,7 @@ import { useState, useTransition, ChangeEvent, useRef, useEffect } from 'react';
 import Image from 'next/image';
 import { handleExtractIngredients, handleSuggestRecipes, handleGenerateImage, handleDetectSpoilage, handleSendExpirationAlerts, handleGenerateRecipePlan } from '@/app/actions';
 import { useToast } from '@/hooks/use-toast';
-import { Leaf, Upload, ChefHat, X, Loader2, Plus, Sparkles, AlertCircle, RotateCcw, Clock, Microscope, Star, Bell, Heart, Bot, ClipboardCheck } from 'lucide-react';
+import { Leaf, Upload, ChefHat, X, Loader2, Plus, Sparkles, AlertCircle, RotateCcw, Clock, Microscope, Star, Bell, Heart, Bot, ClipboardCheck, Video, Camera } from 'lucide-react';
 
 import type { ExtractIngredientsOutput } from '@/ai/types/extract-ingredients-from-receipt';
 import type { SuggestRecipesOutput } from '@/ai/types/suggest-recipes-from-ingredients';
@@ -53,7 +53,10 @@ export default function RecipeRemixerPage() {
   const fileInputRef = useRef<HTMLInputElement>(null);
   const processedRecipeNames = useRef(new Set<string>());
   
-  const [spoilageCheck, setSpoilageCheck] = useState<{ ingredient: Ingredient | null, image: string | null, result: DetectSpoiledVegetableOutput | null, error: string | null }>({ ingredient: null, image: null, result: null, error: null });
+  const [spoilageCheck, setSpoilageCheck] = useState<{ ingredient: Ingredient | null, result: DetectSpoiledVegetableOutput | null, error: string | null }>({ ingredient: null, result: null, error: null });
+  const [hasCameraPermission, setHasCameraPermission] = useState<boolean | null>(null);
+  const videoRef = useRef<HTMLVideoElement>(null);
+  const canvasRef = useRef<HTMLCanvasElement>(null);
 
   // Load favorites from localStorage on initial render
   useEffect(() => {
@@ -75,6 +78,41 @@ export default function RecipeRemixerPage() {
       console.error("Failed to save favorites to localStorage", e);
     }
   }, [favorites]);
+
+  useEffect(() => {
+    if (spoilageCheck.ingredient) {
+      const getCameraPermission = async () => {
+        if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+            setHasCameraPermission(false);
+            return;
+        }
+        try {
+          const stream = await navigator.mediaDevices.getUserMedia({ video: true });
+          setHasCameraPermission(true);
+          if (videoRef.current) {
+            videoRef.current.srcObject = stream;
+          }
+        } catch (error) {
+          console.error('Error accessing camera:', error);
+          setHasCameraPermission(false);
+          toast({
+            variant: 'destructive',
+            title: 'Camera Access Denied',
+            description: 'Please enable camera permissions in your browser settings.',
+          });
+        }
+      };
+      getCameraPermission();
+
+      return () => {
+        if (videoRef.current && videoRef.current.srcObject) {
+            const stream = videoRef.current.srcObject as MediaStream;
+            stream.getTracks().forEach(track => track.stop());
+        }
+      }
+    }
+  }, [spoilageCheck.ingredient, toast]);
+
 
   const toggleFavorite = (recipe: Recipe) => {
     setFavorites(prev => {
@@ -205,25 +243,32 @@ export default function RecipeRemixerPage() {
       }
       const reader = new FileReader();
       reader.onloadend = () => {
-        setSpoilageCheck(prev => ({ ...prev, image: reader.result as string, result: null, error: null }));
+        const imageUri = reader.result as string;
+        onSpoilageCheck(imageUri);
       };
       reader.readAsDataURL(file);
     }
   };
 
-  const onSpoilageCheck = () => {
-    if (!spoilageCheck.ingredient || !spoilageCheck.image) return;
+  const onSpoilageCheck = (imageUri: string | null) => {
+    if (!spoilageCheck.ingredient || !imageUri) return;
+
     startSpoilageCheckTransition(async () => {
       try {
         const ingredientToUpdate = spoilageCheck.ingredient!;
-        const imageUri = spoilageCheck.image!;
         const result = await handleDetectSpoilage(ingredientToUpdate.name, imageUri);
         setSpoilageCheck(prev => ({ ...prev, result, error: null }));
+
         if (result.isSpoiled) {
+          toast({
+            title: "Ingredient Update",
+            description: `One ${ingredientToUpdate.name} was marked as spoiled and its quantity was reduced.`,
+            variant: "destructive"
+          });
           setIngredients(prev => {
-            const ingredientToUpdateInState = prev.find(ing => ing.name === ingredientToUpdate.name);
-            if (ingredientToUpdateInState) {
-              const newQuantity = ingredientToUpdateInState.quantity - 1;
+            const ingredientInState = prev.find(ing => ing.name === ingredientToUpdate.name);
+            if (ingredientInState) {
+              const newQuantity = ingredientInState.quantity - 1;
               if (newQuantity > 0) {
                 return prev.map(ing => 
                   ing.name === ingredientToUpdate.name ? { ...ing, quantity: newQuantity } : ing
@@ -234,15 +279,25 @@ export default function RecipeRemixerPage() {
             }
             return prev;
           });
-          toast({
-            title: "Ingredient Updated",
-            description: `One ${ingredientToUpdate.name} was marked as spoiled and its quantity was reduced.`,
-          });
         }
       } catch (e: any) {
         setSpoilageCheck(prev => ({ ...prev, result: null, error: e.message || 'An unknown error occurred.' }));
       }
     });
+  };
+
+  const handleCaptureAndScan = () => {
+    if (!videoRef.current || !canvasRef.current) return;
+    const video = videoRef.current;
+    const canvas = canvasRef.current;
+    canvas.width = video.videoWidth;
+    canvas.height = video.videoHeight;
+    const context = canvas.getContext('2d');
+    if(context){
+        context.drawImage(video, 0, 0, canvas.width, canvas.height);
+        const dataUri = canvas.toDataURL('image/jpeg');
+        onSpoilageCheck(dataUri);
+    }
   };
   
   const onSendAlerts = () => {
@@ -297,7 +352,7 @@ export default function RecipeRemixerPage() {
     <Card className="flex flex-col overflow-hidden shadow-lg hover:shadow-xl transition-shadow duration-300 relative">
         <CardHeader className="p-0 relative">
             <Image src={recipe.imageUrl || "https://placehold.co/600x400.png"} alt={recipe.name} width={600} height={400} className="object-cover w-full h-48" data-ai-hint={getRecipeImageHint(recipe.name)} />
-            <Button size="icon" variant="ghost" className="absolute top-2 right-2 bg-white/70 hover:bg-white rounded-full h-8 w-8 z-10" onClick={() => onToggleFavorite(recipe)}>
+            <Button size="icon" variant="ghost" className="absolute top-2 right-2 bg-white/70 hover:bg-white rounded-full h-8 w-8 z-10" onClick={(e) => { e.stopPropagation(); onToggleFavorite(recipe);}}>
                 <Heart className={`h-5 w-5 ${isFavorited ? 'text-red-500 fill-current' : 'text-slate-600'}`} />
             </Button>
             {recipe.usesExpiringIngredient && (
@@ -406,7 +461,7 @@ export default function RecipeRemixerPage() {
                                             </span>
                                           )}
                                           {(ingredient.shelfLife) && (
-                                            <button onClick={() => setSpoilageCheck({ ingredient, image: null, result: null, error: null })} className="ml-1 rounded-full hover:bg-black/20 p-0.5" title="Check Freshness">
+                                            <button onClick={() => setSpoilageCheck({ ingredient, result: null, error: null })} className="ml-1 rounded-full hover:bg-black/20 p-0.5" title="Check Freshness">
                                               <Microscope className="h-3 w-3" />
                                             </button>
                                           )}
@@ -601,31 +656,55 @@ export default function RecipeRemixerPage() {
         </DialogContent>
       </Dialog>
       
-      <Dialog open={!!spoilageCheck.ingredient} onOpenChange={(open) => !open && setSpoilageCheck({ ingredient: null, image: null, result: null, error: null })}>
+      <Dialog open={!!spoilageCheck.ingredient} onOpenChange={(open) => { if (!open) { setSpoilageCheck({ ingredient: null, result: null, error: null }); setHasCameraPermission(null); }}}>
         <DialogContent className="max-w-md">
             <DialogHeader>
                 <DialogTitle className="font-headline text-2xl">Check Freshness: {spoilageCheck.ingredient?.name}</DialogTitle>
             </DialogHeader>
             <div className="space-y-4">
-                {!spoilageCheck.image && (
-                    <Label htmlFor="spoilage-upload" className="flex flex-col items-center justify-center w-full h-48 border-2 border-dashed rounded-lg cursor-pointer bg-secondary hover:bg-muted transition-colors">
-                        <div className="flex flex-col items-center justify-center pt-5 pb-6">
-                            <Upload className="w-8 h-8 mb-3 text-muted-foreground" />
-                            <p className="mb-1 text-sm text-muted-foreground"><span className="font-semibold">Click to upload image</span></p>
-                            <p className="text-xs text-muted-foreground">PNG, JPG, or WEBP</p>
-                        </div>
-                        <Input id="spoilage-upload" type="file" className="hidden" onChange={handleSpoilageFileChange} accept="image/png, image/jpeg, image/webp" />
-                    </Label>
+                <canvas ref={canvasRef} className="hidden"></canvas>
+                {hasCameraPermission === null && (
+                    <div className="flex flex-col items-center justify-center h-48">
+                        <Loader2 className="h-8 w-8 animate-spin text-muted-foreground"/>
+                        <p className="mt-4 text-muted-foreground">Requesting camera access...</p>
+                    </div>
                 )}
-                {spoilageCheck.image && (
+
+                {hasCameraPermission === true && (
                     <div className="flex flex-col items-center gap-4">
-                        <Image src={spoilageCheck.image} alt={`Image of ${spoilageCheck.ingredient?.name}`} width={200} height={200} className="rounded-lg object-contain max-h-48 w-auto border" />
-                        <Button onClick={onSpoilageCheck} disabled={isCheckingSpoilage} className="w-full">
-                            {isCheckingSpoilage ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Microscope className="mr-2 h-4 w-4" />}
-                            {isCheckingSpoilage ? 'Analyzing...' : 'Check Freshness'}
+                        <div className="w-full aspect-video bg-black rounded-md overflow-hidden relative">
+                           <video ref={videoRef} className="w-full h-full object-cover" autoPlay muted playsInline />
+                           <div className="absolute inset-0 bg-black/20 flex items-center justify-center">
+                                <div className="w-2/3 h-2/3 border-2 border-dashed border-white/50 rounded-lg"/>
+                           </div>
+                        </div>
+                        <Button onClick={handleCaptureAndScan} disabled={isCheckingSpoilage} className="w-full">
+                            {isCheckingSpoilage ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Camera className="mr-2 h-4 w-4" />}
+                            {isCheckingSpoilage ? 'Analyzing...' : 'Scan Vegetable'}
                         </Button>
                     </div>
                 )}
+                
+                {hasCameraPermission === false && (
+                    <Alert>
+                        <Video className="h-4 w-4" />
+                        <AlertTitle>Camera Not Available</AlertTitle>
+                        <AlertDescription>
+                            Camera access was denied or is not available. You can upload a photo instead.
+                            <Label htmlFor="spoilage-upload" className="mt-4 inline-block w-full text-center p-2 bg-primary text-primary-foreground rounded-md cursor-pointer hover:bg-primary/90">
+                                Upload Photo
+                                <Input id="spoilage-upload" type="file" className="hidden" onChange={handleSpoilageFileChange} accept="image/png, image/jpeg, image/webp" />
+                            </Label>
+                        </AlertDescription>
+                    </Alert>
+                )}
+                
+                {isCheckingSpoilage && !spoilageCheck.result && (
+                     <div className="flex items-center justify-center h-24">
+                        <Loader2 className="h-8 w-8 animate-spin text-muted-foreground"/>
+                     </div>
+                )}
+
                 {spoilageCheck.error && (
                     <Alert variant="destructive">
                         <AlertCircle className="h-4 w-4" />
