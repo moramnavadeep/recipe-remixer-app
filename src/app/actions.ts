@@ -146,17 +146,21 @@ export async function handleCreateUser(user: { uid: string; email: string; displ
         throw new Error("Invalid user data provided.");
     }
     const userRef = doc(db, 'users', user.uid);
-    const userDoc = await getDoc(userRef);
+    // Use setDoc with merge:true to create or update the document.
+    await setDoc(userRef, {
+        uid: user.uid,
+        email: user.email,
+        displayName: user.displayName,
+        photoURL: user.photoURL,
+        location: null,
+    }, { merge: true });
 
-    if (!userDoc.exists()) {
+    // Also update the creation timestamp only if the document is new.
+    const userDoc = await getDoc(userRef);
+    if (!userDoc.data()?.createdAt) {
         await setDoc(userRef, {
-            uid: user.uid,
-            email: user.email,
-            displayName: user.displayName,
-            photoURL: user.photoURL,
-            createdAt: new Date().toISOString(),
-            location: null,
-        });
+            createdAt: new Date().toISOString()
+        }, { merge: true });
     }
 }
 
