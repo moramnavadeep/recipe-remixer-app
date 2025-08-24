@@ -156,16 +156,22 @@ export default function RecipeRemixerPage() {
         setSpoilageCheck(prev => ({ ...prev, result, error: null }));
         if (result.isSpoiled) {
           setIngredients(prev => {
-            return prev.map(ing => {
-              if (ing.name === ingredientToUpdate.name) {
-                return { ...ing, quantity: ing.quantity > 0 ? ing.quantity - 1 : 0 };
+            const ingredientToUpdateInState = prev.find(ing => ing.name === ingredientToUpdate.name);
+            if (ingredientToUpdateInState) {
+              const newQuantity = ingredientToUpdateInState.quantity - 1;
+              if (newQuantity > 0) {
+                return prev.map(ing => 
+                  ing.name === ingredientToUpdate.name ? { ...ing, quantity: newQuantity } : ing
+                );
+              } else {
+                return prev.filter(ing => ing.name !== ingredientToUpdate.name);
               }
-              return ing;
-            }).filter(ing => ing.quantity > 0);
+            }
+            return prev;
           });
           toast({
             title: "Ingredient Updated",
-            description: `One ${ingredientToUpdate.name} was marked as spoiled and removed.`,
+            description: `One ${ingredientToUpdate.name} was marked as spoiled and its quantity was reduced.`,
           });
         }
       } catch (e: any) {
