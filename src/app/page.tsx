@@ -56,11 +56,13 @@ export default function RecipeRemixerPage() {
   const [spoilageCheck, setSpoilageCheck] = useState<{ ingredient: Ingredient | null, result: DetectSpoiledVegetableOutput | null, error: string | null }>({ ingredient: null, result: null, error: null });
   const [spoilageDialogOpen, setSpoilageDialogOpen] = useState(false);
   const [hasCameraPermission, setHasCameraPermission] = useState<boolean | null>(null);
+  const [cameraStream, setCameraStream] = useState<MediaStream | null>(null);
   const videoRef = useRef<HTMLVideoElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   
   const handleOpenSpoilageDialog = (ingredient: Ingredient) => {
     setSpoilageCheck({ ingredient, result: null, error: null });
+    setHasCameraPermission(null);
     setSpoilageDialogOpen(true);
   };
 
@@ -85,40 +87,46 @@ export default function RecipeRemixerPage() {
     }
   }, [favorites]);
 
+  // Effect to request camera permission and manage stream
   useEffect(() => {
-    let stream: MediaStream | null = null;
-    const getCameraPermission = async () => {
-      if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+    if (spoilageDialogOpen) {
+      let stream: MediaStream;
+      const getCameraPermission = async () => {
+        if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
           setHasCameraPermission(false);
           return;
-      }
-      try {
-        stream = await navigator.mediaDevices.getUserMedia({ video: true });
-        setHasCameraPermission(true);
-        if (videoRef.current) {
-          videoRef.current.srcObject = stream;
         }
-      } catch (error) {
-        console.error('Error accessing camera:', error);
-        setHasCameraPermission(false);
-        toast({
-          variant: 'destructive',
-          title: 'Camera Access Denied',
-          description: 'Please enable camera permissions in your browser settings.',
-        });
-      }
-    };
-    
-    if (spoilageDialogOpen) {
+        try {
+          stream = await navigator.mediaDevices.getUserMedia({ video: true });
+          setCameraStream(stream);
+          setHasCameraPermission(true);
+        } catch (error) {
+          console.error('Error accessing camera:', error);
+          setHasCameraPermission(false);
+          toast({
+            variant: 'destructive',
+            title: 'Camera Access Denied',
+            description: 'Please enable camera permissions in your browser settings.',
+          });
+        }
+      };
       getCameraPermission();
-    }
 
-    return () => {
-      if (stream) {
+      return () => {
+        if (stream) {
           stream.getTracks().forEach(track => track.stop());
-      }
+        }
+        setCameraStream(null);
+      };
     }
   }, [spoilageDialogOpen, toast]);
+
+  // Effect to attach stream to video element
+  useEffect(() => {
+    if (cameraStream && videoRef.current) {
+      videoRef.current.srcObject = cameraStream;
+    }
+  }, [cameraStream]);
 
 
   const toggleFavorite = (recipe: Recipe) => {
