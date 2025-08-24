@@ -46,18 +46,18 @@ const extractIngredientsPrompt = ai.definePrompt({
   name: 'extractIngredientsPrompt',
   input: {schema: ExtractIngredientsInputSchema},
   output: {schema: ExtractIngredientsOutputSchema},
-  prompt: `You are a helpful AI assistant that extracts ingredients from a grocery receipt image, estimates their shelf life, and provides preservation tips.
+  prompt: `You are an expert at extracting information from grocery receipts. Analyze the receipt image and extract all food items.
 
-  Analyze the receipt image and extract all the food items.
-  For each ingredient, identify its quantity from the receipt.
-  For each fresh perishable ingredient (like fruits, vegetables, dairy, meat), provide an estimated shelf life in days (e.g., "5-7 days").
-  Also provide a brief, actionable preservation tip for each perishable item.
-  
-  Return a list of ingredients including their name, quantity, shelf life, and preservation tip.
-  For non-perishable items (like canned goods, dry pasta), you can omit shelfLife and preservationTip.
+For each item, provide the following:
+1.  'name': The name of the ingredient.
+2.  'quantity': The quantity of the ingredient from the receipt.
+3.  'shelfLife': A brief, estimated shelf life (e.g., "5-7 days").
+4.  'preservationTip': A very short, actionable tip for making it last longer (e.g., "Refrigerate in a paper bag.").
 
-  Receipt Image: {{media url=receiptDataUri}}
-  `,
+IMPORTANT: Keep the preservationTip extremely concise. Do NOT write long paragraphs.
+
+Receipt Image: {{media url=receiptDataUri}}
+`,
 });
 
 const extractIngredientsFlow = ai.defineFlow(
