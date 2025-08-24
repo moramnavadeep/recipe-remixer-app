@@ -27,6 +27,11 @@ export async function handleExtractIngredients(receiptDataUri: string): Promise<
   const input = { receiptDataUri };
   try {
     const output = await extractIngredients(input);
+    // The AI might return an empty list if it can't find ingredients, which is not an error.
+    // The UI should handle the case of an empty ingredient list.
+    if (!output || !output.ingredients) {
+        return { ingredients: [] };
+    }
     return output;
   } catch (error) {
     console.error('Error extracting ingredients:', error);

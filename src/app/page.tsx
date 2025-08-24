@@ -251,7 +251,7 @@ export default function RecipeRemixerPage() {
       try {
         const result = await handleExtractIngredients(imagePreview);
         if (result.ingredients.length === 0) {
-            setError("No ingredients found in the receipt. Please try a clearer image.");
+            setError("No ingredients found in the receipt. Please try a clearer image or a valid receipt.");
         } else {
             setIngredients(result.ingredients);
             if (user) {
@@ -259,7 +259,11 @@ export default function RecipeRemixerPage() {
             }
         }
       } catch (e: any) {
-        setError(e.message || 'An unknown error occurred during ingredient extraction.');
+        toast({
+          variant: 'destructive',
+          title: 'Error Processing Image',
+          description: e.message || 'An unknown error occurred during ingredient extraction.',
+        });
       }
     });
   };
@@ -603,10 +607,10 @@ export default function RecipeRemixerPage() {
 
         <main className="flex-grow container mx-auto p-4 sm:p-6 lg:p-8 flex items-center justify-center">
           <div className="w-full max-w-4xl mx-auto">
-            {error && (
+            {imagePreview && ingredients.length === 0 && !isExtracting && error && (
               <Alert variant="destructive" className="mb-6">
                 <AlertCircle className="h-4 w-4" />
-                <AlertTitle>Error</AlertTitle>
+                <AlertTitle>Could Not Find Ingredients</AlertTitle>
                 <AlertDescription>{error}</AlertDescription>
               </Alert>
             )}
