@@ -20,11 +20,10 @@ export async function searchYoutube(query: string): Promise<string> {
 
   try {
     const response = await youtube.search.list({
-      part: ['snippet'],
+      part: 'snippet',
       q: searchQuery,
-      type: ['video'],
+      type: 'video',
       videoEmbeddable: 'true',
-      videoDefinition: 'high',
       maxResults: 1,
     });
 
