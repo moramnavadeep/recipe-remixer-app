@@ -492,50 +492,24 @@ export default function FreshNCookPage() {
   };
   
   const onFindDonations = () => {
-    setCommunityHubOpen(true);
-    setCommunityHubState('prompt');
-  };
-
-  const handleGeolocationRequest = () => {
-    if (!navigator.geolocation) {
-      setCommunityHubState('error');
+    if (!currentUser) {
       toast({
-        variant: 'destructive',
-        title: 'Geolocation Not Supported',
-        description: 'Your browser does not support geolocation.',
+        title: 'Please Login',
+        description: 'You must be logged in to find donation centers.',
+        action: <Button onClick={() => router.push('/login')}>Login</Button>
       });
       return;
     }
-    setCommunityHubState('loading');
-    navigator.geolocation.getCurrentPosition(
-      async (position) => {
-        const { latitude, longitude } = position.coords;
-        console.log('Location found:', { latitude, longitude });
-        
-        // This is where you would make the real API call.
-        // For now, we simulate a successful API call.
-        try {
-            // const places = await fetchNearbyPlaces(latitude, longitude);
-            // In a real app, the line above would be an API call to a serverless function
-            // that securely uses the Places API key.
-            // For this prototype, we'll just use the mocked data.
-            await new Promise(resolve => setTimeout(resolve, 1500)); // Simulate network delay
-            setCommunityHubState('results');
-        } catch (error) {
-            console.error('Failed to fetch places:', error);
-            setCommunityHubState('error');
-        }
-      },
-      (error) => {
-        console.error('Geolocation error:', error);
+    if (!userProfile?.location) {
         toast({
-          variant: 'destructive',
-          title: 'Location Access Denied',
-          description: 'You must allow location access to find nearby centers.',
+            title: 'Location Required',
+            description: 'Please set your location in your profile to find nearby centers.',
+            action: <Button onClick={() => router.push('/profile')}>Go to Profile</Button>
         });
-        setCommunityHubState('prompt'); // Reset to prompt
-      }
-    );
+        return;
+    }
+    setCommunityHubState('results'); // For prototype, go straight to results if location exists
+    setCommunityHubOpen(true);
   };
 
   useEffect(() => {
@@ -1066,28 +1040,6 @@ export default function FreshNCookPage() {
               </DialogDescription>
             </DialogHeader>
             <div className="py-4">
-              {communityHubState === 'prompt' && (
-                <div className="text-center space-y-4">
-                    <p className="text-muted-foreground">To find nearby centers, we need to access your current location.</p>
-                    <Button onClick={handleGeolocationRequest}>
-                        <LocateFixed className="mr-2 h-4 w-4" />
-                        Use My Current Location
-                    </Button>
-                </div>
-              )}
-              {communityHubState === 'loading' && (
-                <div className="flex items-center justify-center h-32">
-                  <Loader2 className="h-8 w-8 animate-spin text-muted-foreground" />
-                  <p className="ml-4 text-muted-foreground">Finding nearby locations...</p>
-                </div>
-              )}
-              {communityHubState === 'error' && (
-                 <Alert variant="destructive">
-                    <AlertCircle className="h-4 w-4" />
-                    <AlertTitle>Location Access Failed</AlertTitle>
-                    <AlertDescription>We couldn't access your location. Please ensure you have granted permission in your browser and try again.</AlertDescription>
-                </Alert>
-              )}
               {communityHubState === 'results' && (
                 <div className="space-y-4 max-h-[60vh] overflow-y-auto pr-2">
                   {donationLocations.map((location, index) => (

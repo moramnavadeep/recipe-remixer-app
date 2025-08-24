@@ -20,7 +20,7 @@ import type { TranslateRecipeInput, TranslateRecipeOutput } from '@/ai/types/tra
 import type { UserProfile, Location } from '@/types/user';
 
 import { db } from '@/lib/firebase';
-import { doc, getDoc, setDoc } from 'firebase/firestore';
+import { doc, getDoc, setDoc, updateDoc } from 'firebase/firestore';
 
 
 export async function handleExtractIngredients(receiptDataUri: string): Promise<ExtractIngredientsOutput> {
@@ -141,26 +141,30 @@ export async function handleTranslateRecipe(recipe: Omit<Recipe, 'imageUrl'>, ta
     }
 }
 
-export async function handleCreateUser(user: { uid: string; email: string; displayName: string; photoURL: string; }) {
+export async function handleCreateUser(user: { uid: string; email: string | null; displayName: string | null; photoURL: string | null; }) {
     if (!user || !user.uid) {
         throw new Error("Invalid user data provided.");
     }
     const userRef = doc(db, 'users', user.uid);
-    // Use setDoc with merge:true to create or update the document.
-    await setDoc(userRef, {
-        uid: user.uid,
-        email: user.email,
-        displayName: user.displayName,
-        photoURL: user.photoURL,
-        location: null,
-    }, { merge: true });
-
-    // Also update the creation timestamp only if the document is new.
     const userDoc = await getDoc(userRef);
-    if (!userDoc.data()?.createdAt) {
+
+    const userData: Partial<UserProfile> = {
+        uid: user.uid,
+        email: user.email || '',
+        displayName: user.displayName || 'Anonymous User',
+        photoURL: user.photoURL || '',
+    };
+    
+    if (!userDoc.exists()) {
+        // If the document does not exist, create it with a createdAt timestamp.
         await setDoc(userRef, {
-            createdAt: new Date().toISOString()
-        }, { merge: true });
+            ...userData,
+            location: null,
+            createdAt: new Date().toISOString(),
+        });
+    } else {
+        // If the document exists, update it, but don't overwrite createdAt or location.
+        await setDoc(userRef, userData, { merge: true });
     }
 }
 
@@ -177,5 +181,18 @@ export async function handleGetUserProfile(uid: string): Promise<UserProfile | n
         console.error("Error getting user profile:", error);
         // Don't throw, just return null. The UI can handle a missing profile.
         return null;
+    }
+}
+
+export async function handleUpdateUserLocation(uid: string, location: Location) {
+    if (!uid || !location) {
+        throw new Error("User ID and location are required.");
+    }
+    const userRef = doc(db, 'users', uid);
+    try {
+        await updateDoc(userRef, { location });
+    } catch (error) {
+        console.error("Error updating user location:", error);
+        throw new Error("Could not update user location in the database.");
     }
 }
