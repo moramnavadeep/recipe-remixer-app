@@ -4,7 +4,7 @@ import React, { useState, useTransition, ChangeEvent, useRef, useEffect } from '
 import Image from 'next/image';
 import { handleExtractIngredients, handleSuggestRecipes, handleGenerateImage, handleDetectSpoilage, handleSendExpirationAlerts, handleGenerateRecipePlan } from '@/app/actions';
 import { useToast } from '@/hooks/use-toast';
-import { Leaf, Upload, ChefHat, X, Loader2, Plus, Sparkles, AlertCircle, RotateCcw, Clock, Microscope, Star, Bell, Heart, Bot, ClipboardCheck, Video, Camera, ArrowLeft, Trash2, Info } from 'lucide-react';
+import { Leaf, Upload, ChefHat, X, Loader2, Plus, Sparkles, AlertCircle, RotateCcw, Clock, Microscope, Star, Bell, Heart, Bot, ClipboardCheck, Video, Camera, ArrowLeft, Trash2, Info, History } from 'lucide-react';
 import { format } from 'date-fns';
 
 import type { ExtractIngredientsOutput } from '@/ai/types/extract-ingredients-from-receipt';
@@ -27,6 +27,24 @@ import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/comp
 type Ingredient = ExtractIngredientsOutput['ingredients'][0];
 type Recipe = SuggestRecipesOutput['recipes'][0];
 type AppMode = 'suggestions' | 'planner';
+
+const RecipeCard = ({ recipe, onSelect, onToggleFavorite, isFavorited }: { recipe: Recipe, onSelect: (recipe: Recipe) => void, onToggleFavorite: (recipe: Recipe) => void, isFavorited: boolean }) => (
+    <Card className="flex flex-col overflow-hidden shadow-lg hover:shadow-xl transition-shadow duration-300 relative">
+        <CardHeader className="p-0 relative">
+            <Image src={recipe.imageUrl || "https://placehold.co/600x400.png"} alt={recipe.name} width={600} height={400} className="object-cover w-full h-48" data-ai-hint={`${recipe.name.split(' ').slice(0, 2).join(' ').toLowerCase()}`} />
+            <Button size="icon" variant="ghost" className="absolute top-2 right-2 bg-white/70 hover:bg-white rounded-full h-8 w-8 z-10" onClick={(e) => { e.stopPropagation(); onToggleFavorite(recipe);}}>
+                <Heart className={`h-5 w-5 ${isFavorited ? 'text-red-500 fill-current' : 'text-slate-600'}`} />
+            </Button>
+        </CardHeader>
+        <CardContent className="p-4 flex-grow">
+            <CardTitle className="font-headline text-xl">{recipe.name}</CardTitle>
+        </CardContent>
+        <CardFooter className="p-4 pt-0">
+            <Button onClick={() => onSelect(recipe)} className="w-full">View Recipe</Button>
+        </CardFooter>
+    </Card>
+);
+
 
 export default function RecipeRemixerPage() {
   const [appMode, setAppMode] = useState<AppMode>('suggestions');
@@ -321,7 +339,6 @@ export default function RecipeRemixerPage() {
             variant: "destructive"
           });
           
-          // Update ingredient list and spoiled count
           setIngredients(prev => {
             const ingredientIndex = prev.findIndex(ing => ing.name.toLowerCase() === ingredientToUpdate.name.toLowerCase());
             if (ingredientIndex === -1) return prev;
@@ -410,442 +427,435 @@ export default function RecipeRemixerPage() {
     }
   }, [recipes, toast]);
   
-  const RecipeCard = ({ recipe, onSelect, onToggleFavorite, isFavorited }: { recipe: Recipe, onSelect: (recipe: Recipe) => void, onToggleFavorite: (recipe: Recipe) => void, isFavorited: boolean }) => (
-    <Card className="flex flex-col overflow-hidden shadow-lg hover:shadow-xl transition-shadow duration-300 relative">
-        <CardHeader className="p-0 relative">
-            <Image src={recipe.imageUrl || "https://placehold.co/600x400.png"} alt={recipe.name} width={600} height={400} className="object-cover w-full h-48" data-ai-hint={getRecipeImageHint(recipe.name)} />
-            <Button size="icon" variant="ghost" className="absolute top-2 right-2 bg-white/70 hover:bg-white rounded-full h-8 w-8 z-10" onClick={(e) => { e.stopPropagation(); onToggleFavorite(recipe);}}>
-                <Heart className={`h-5 w-5 ${isFavorited ? 'text-red-500 fill-current' : 'text-slate-600'}`} />
-            </Button>
-        </CardHeader>
-        <CardContent className="p-4 flex-grow">
-            <CardTitle className="font-headline text-xl">{recipe.name}</CardTitle>
-        </CardContent>
-        <CardFooter className="p-4 pt-0">
-            <Button onClick={() => onSelect(recipe)} className="w-full">View Recipe</Button>
-        </CardFooter>
-    </Card>
-  );
 
   return (
     <TooltipProvider>
-    <div className="flex flex-col min-h-screen bg-background text-foreground font-body">
-      <header className="border-b">
-        <div className="container mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="flex items-center justify-between h-16">
-            <div className="flex items-center gap-2">
-              <Leaf className="h-8 w-8 text-primary" />
-              <h1 className="text-2xl font-bold tracking-tight font-headline">Recipe Remixer</h1>
-            </div>
-            {(imagePreview || recipes.length > 0 || recipePlan) && (
+      <div className="flex flex-col min-h-screen bg-background text-foreground font-body">
+        <header className="border-b">
+          <div className="container mx-auto px-4 sm:px-6 lg:px-8">
+            <div className="flex items-center justify-between h-16">
               <div className="flex items-center gap-2">
-                <Button variant="ghost" size="sm" onClick={handleBack}>
-                    <ArrowLeft className="mr-2 h-4 w-4" /> Back
-                </Button>
-                <Button variant="ghost" size="sm" onClick={startOver}>
-                    <RotateCcw className="mr-2 h-4 w-4" /> Start Over
-                </Button>
+                <Leaf className="h-8 w-8 text-primary" />
+                <h1 className="text-2xl font-bold tracking-tight font-headline">Recipe Remixer</h1>
               </div>
-            )}
+              {(imagePreview || recipes.length > 0 || recipePlan) && (
+                <div className="flex items-center gap-2">
+                  <Button variant="ghost" size="sm" onClick={handleBack}>
+                      <ArrowLeft className="mr-2 h-4 w-4" /> Back
+                  </Button>
+                  <Button variant="ghost" size="sm" onClick={startOver}>
+                      <RotateCcw className="mr-2 h-4 w-4" /> Start Over
+                  </Button>
+                </div>
+              )}
+            </div>
           </div>
-        </div>
-      </header>
+        </header>
 
-      <main className="flex-grow container mx-auto p-4 sm:p-6 lg:p-8 flex items-center justify-center">
-        <div className="w-full max-w-4xl mx-auto">
-          {error && (
-            <Alert variant="destructive" className="mb-6">
-              <AlertCircle className="h-4 w-4" />
-              <AlertTitle>Error</AlertTitle>
-              <AlertDescription>{error}</AlertDescription>
-            </Alert>
-          )}
+        <main className="flex-grow container mx-auto p-4 sm:p-6 lg:p-8 flex items-center justify-center">
+          <div className="w-full max-w-4xl mx-auto">
+            {error && (
+              <Alert variant="destructive" className="mb-6">
+                <AlertCircle className="h-4 w-4" />
+                <AlertTitle>Error</AlertTitle>
+                <AlertDescription>{error}</AlertDescription>
+              </Alert>
+            )}
 
-          {!imagePreview && (
-            <Card className="shadow-lg hover:shadow-xl transition-shadow duration-300">
-                <CardHeader>
-                    <CardTitle className="font-headline text-3xl flex items-center justify-center gap-3">
-                        <ChefHat className="h-8 w-8 text-primary" />
-                        <span>Upload a Receipt</span>
-                    </CardTitle>
-                     <p className="text-center text-muted-foreground pt-2">Upload a photo of your grocery receipt to get started.</p>
-                </CardHeader>
-                <CardContent className="p-8 pt-2">
-                    <Label htmlFor="receipt-upload" className="flex flex-col items-center justify-center w-full h-64 border-2 border-dashed rounded-lg cursor-pointer bg-secondary hover:bg-muted transition-colors">
-                        <div className="flex flex-col items-center justify-center pt-5 pb-6">
-                            <Upload className="w-10 h-10 mb-3 text-muted-foreground" />
-                            <p className="mb-2 text-sm text-muted-foreground"><span className="font-semibold">Click to upload</span> or drag and drop</p>
-                            <p className="text-xs text-muted-foreground">PNG, JPG, or WEBP</p>
-                        </div>
-                        <Input id="receipt-upload" type="file" className="hidden" onChange={handleFileChange} accept="image/png, image/jpeg, image/webp" ref={fileInputRef} />
-                    </Label>
-                </CardContent>
-            </Card>
-          )}
+            {!imagePreview && (
+              <Card className="shadow-lg hover:shadow-xl transition-shadow duration-300">
+                  <CardHeader>
+                      <CardTitle className="font-headline text-3xl flex items-center justify-center gap-3">
+                          <ChefHat className="h-8 w-8 text-primary" />
+                          <span>Upload a Receipt</span>
+                      </CardTitle>
+                       <p className="text-center text-muted-foreground pt-2">Upload a photo of your grocery receipt to get started.</p>
+                  </CardHeader>
+                  <CardContent className="p-8 pt-2">
+                      <Label htmlFor="receipt-upload" className="flex flex-col items-center justify-center w-full h-64 border-2 border-dashed rounded-lg cursor-pointer bg-secondary hover:bg-muted transition-colors">
+                          <div className="flex flex-col items-center justify-center pt-5 pb-6">
+                              <Upload className="w-10 h-10 mb-3 text-muted-foreground" />
+                              <p className="mb-2 text-sm text-muted-foreground"><span className="font-semibold">Click to upload</span> or drag and drop</p>
+                              <p className="text-xs text-muted-foreground">PNG, JPG, or WEBP</p>
+                          </div>
+                          <Input id="receipt-upload" type="file" className="hidden" onChange={handleFileChange} accept="image/png, image/jpeg, image/webp" ref={fileInputRef} />
+                      </Label>
+                  </CardContent>
+              </Card>
+            )}
 
-          {imagePreview && ingredients.length === 0 && (
-            <Card className="overflow-hidden shadow-lg">
-                <CardHeader>
-                    <CardTitle className="font-headline text-2xl">Your Receipt</CardTitle>
-                </CardHeader>
-                <CardContent className="flex flex-col items-center gap-6">
-                    <Image src={imagePreview} alt="Receipt preview" width={400} height={600} className="rounded-lg object-contain max-h-[50vh] w-auto border" />
-                    <Button onClick={onExtract} disabled={isExtracting} className="bg-accent text-accent-foreground hover:bg-accent/90 w-full max-w-sm text-base py-6">
-                        {isExtracting ? <Loader2 className="mr-2 h-5 w-5 animate-spin" /> : <Sparkles className="mr-2 h-5 w-5" />}
-                        {isExtracting ? 'Analyzing Receipt...' : 'Extract Ingredients'}
-                    </Button>
-                </CardContent>
-            </Card>
-          )}
+            {imagePreview && ingredients.length === 0 && (
+              <Card className="overflow-hidden shadow-lg">
+                  <CardHeader>
+                      <CardTitle className="font-headline text-2xl">Your Receipt</CardTitle>
+                  </CardHeader>
+                  <CardContent className="flex flex-col items-center gap-6">
+                      <Image src={imagePreview} alt="Receipt preview" width={400} height={600} className="rounded-lg object-contain max-h-[50vh] w-auto border" />
+                      <Button onClick={onExtract} disabled={isExtracting} className="bg-accent text-accent-foreground hover:bg-accent/90 w-full max-w-sm text-base py-6">
+                          {isExtracting ? <Loader2 className="mr-2 h-5 w-5 animate-spin" /> : <Sparkles className="mr-2 h-5 w-5" />}
+                          {isExtracting ? 'Analyzing Receipt...' : 'Extract Ingredients'}
+                      </Button>
+                  </CardContent>
+              </Card>
+            )}
 
-          {ingredients.length > 0 && recipes.length === 0 && !recipePlan && (
-            <Card className="shadow-lg">
-                <CardHeader className="flex flex-row items-center justify-between">
-                    <CardTitle className="font-headline text-2xl">Your Ingredients</CardTitle>
-                    <div className="flex items-center space-x-2">
-                        <Label htmlFor="app-mode" className="text-sm font-medium">Suggestions</Label>
-                        <Switch id="app-mode" checked={appMode === 'planner'} onCheckedChange={(checked) => setAppMode(checked ? 'planner' : 'suggestions')} aria-label="Switch to recipe planner mode" />
-                        <Label htmlFor="app-mode" className="text-sm font-medium">Planner</Label>
-                    </div>
-                </CardHeader>
-                <CardContent className="space-y-6">
-                    {appMode === 'suggestions' ? (
-                        <>
-                            <div className="p-4 border rounded-lg bg-secondary min-h-[4rem] space-y-2">
-                                {ingredients.map((ingredient, index) => (
-                                  <div key={index} className="inline-block mr-2">
-                                    <Badge variant="secondary" className="text-base py-1 pl-3 pr-1 text-secondary-foreground bg-white">
-                                        <span className="flex items-center gap-2">
-                                          {ingredient.name}
-                                          {ingredient.quantity > 1 && <span className="text-xs font-bold">x{ingredient.quantity}</span>}
-                                          <button onClick={() => handleOpenSpoilageDialog(ingredient)} className="ml-1 rounded-full hover:bg-black/20 p-0.5" title="Check Freshness">
-                                            <Microscope className="h-3 w-3" />
+            {ingredients.length > 0 && recipes.length === 0 && !recipePlan && (
+              <Card className="shadow-lg">
+                  <CardHeader className="flex flex-row items-center justify-between">
+                      <CardTitle className="font-headline text-2xl">Your Ingredients</CardTitle>
+                      <div className="flex items-center space-x-2">
+                          <Label htmlFor="app-mode" className="text-sm font-medium">Suggestions</Label>
+                          <Switch id="app-mode" checked={appMode === 'planner'} onCheckedChange={(checked) => setAppMode(checked ? 'planner' : 'suggestions')} aria-label="Switch to recipe planner mode" />
+                          <Label htmlFor="app-mode" className="text-sm font-medium">Planner</Label>
+                      </div>
+                  </CardHeader>
+                  <CardContent className="space-y-6">
+                      {appMode === 'suggestions' ? (
+                          <>
+                              <div className="p-4 border rounded-lg bg-secondary min-h-[4rem] space-y-2">
+                                  {ingredients.map((ingredient, index) => (
+                                    <div key={index} className="inline-block mr-2">
+                                      <Badge variant="secondary" className="text-base py-1 pl-3 pr-1 text-secondary-foreground bg-white">
+                                          <span className="flex items-center gap-2">
+                                            {ingredient.name}
+                                            {ingredient.quantity > 1 && <span className="text-xs font-bold">x{ingredient.quantity}</span>}
+                                            <button onClick={() => handleOpenSpoilageDialog(ingredient)} className="ml-1 rounded-full hover:bg-black/20 p-0.5" title="Check Freshness">
+                                              <Microscope className="h-3 w-3" />
+                                            </button>
+                                          </span>
+                                          <button onClick={() => removeIngredient(ingredient.name)} className="ml-2 rounded-full hover:bg-black/20 p-0.5">
+                                            <X className="h-3 w-3" />
                                           </button>
-                                        </span>
-                                        <button onClick={() => removeIngredient(ingredient.name)} className="ml-2 rounded-full hover:bg-black/20 p-0.5">
-                                          <X className="h-3 w-3" />
-                                        </button>
-                                    </Badge>
-                                  </div>
-                                ))}
-                            </div>
-                            {ingredients.some(i => i.shelfLife || i.preservationTip) && (
-                                <Card>
-                                  <CardHeader className="p-3">
-                                    <CardTitle className="text-lg flex items-center gap-2">
-                                        <Info className="h-5 w-5 text-primary" />
-                                        Ingredient Freshness
-                                    </CardTitle>
-                                  </CardHeader>
-                                  <CardContent className="p-3 pt-0 text-sm">
-                                      <div className="grid grid-cols-[1fr_1fr_2fr] gap-x-4 gap-y-2 items-start">
-                                          <h4 className="font-semibold">Ingredient</h4>
-                                          <h4 className="font-semibold">Shelf Life</h4>
-                                          <h4 className="font-semibold">Preservation Tip</h4>
-                                          {ingredients.filter(i => i.shelfLife || i.preservationTip).map((ingredient, index) => (
-                                            <React.Fragment key={index}><div className="contents">
-                                                <div className="font-medium pt-1">{ingredient.name}</div>
-                                                <div className="pt-1">{ingredient.shelfLife}</div>
-                                                <div className="text-muted-foreground pt-1">{ingredient.preservationTip}</div>
-                                            </div></React.Fragment>
+                                      </Badge>
+                                    </div>
+                                  ))}
+                              </div>
+                              {ingredients.some(i => i.shelfLife || i.preservationTip) && (
+                                  <Card>
+                                    <CardHeader className="p-3">
+                                      <CardTitle className="text-lg flex items-center gap-2">
+                                          <Info className="h-5 w-5 text-primary" />
+                                          Ingredient Freshness
+                                      </CardTitle>
+                                    </CardHeader>
+                                    <CardContent className="p-3 pt-0 text-sm">
+                                        <div className="grid grid-cols-[1fr_1fr_2fr] gap-x-4 gap-y-2 items-start">
+                                            <h4 className="font-semibold">Ingredient</h4>
+                                            <h4 className="font-semibold">Shelf Life</h4>
+                                            <h4 className="font-semibold">Preservation Tip</h4>
+                                            {ingredients.filter(i => i.shelfLife || i.preservationTip).map((ingredient, index) => (
+                                              <React.Fragment key={index}><div className="contents">
+                                                  <div className="font-medium pt-1">{ingredient.name}</div>
+                                                  <div className="pt-1">{ingredient.shelfLife}</div>
+                                                  <div className="text-muted-foreground pt-1">{ingredient.preservationTip}</div>
+                                              </div></React.Fragment>
+                                            ))}
+                                        </div>
+                                    </CardContent>
+                                  </Card>
+                              )}
+                              {Object.keys(spoiledCount).length > 0 && (
+                                  <Card>
+                                    <CardHeader className="p-3">
+                                      <CardTitle className="text-lg flex items-center gap-2">
+                                          <Trash2 className="h-5 w-5 text-destructive" />
+                                          Discard Pile
+                                      </CardTitle>
+                                    </CardHeader>
+                                    <CardContent className="p-3 pt-0">
+                                      <div className="flex flex-wrap gap-2">
+                                          {Object.entries(spoiledCount).map(([name, count]) => (
+                                              <Badge key={name} variant="destructive" className="text-base py-1">
+                                                  {name} {count > 1 && `x${count}`}
+                                              </Badge>
                                           ))}
                                       </div>
-                                  </CardContent>
-                                </Card>
-                            )}
-                            {Object.keys(spoiledCount).length > 0 && (
-                                <Card>
-                                  <CardHeader className="p-3">
-                                    <CardTitle className="text-lg flex items-center gap-2">
-                                        <Trash2 className="h-5 w-5 text-destructive" />
-                                        Discard Pile
-                                    </CardTitle>
-                                  </CardHeader>
-                                  <CardContent className="p-3 pt-0">
-                                    <div className="flex flex-wrap gap-2">
-                                        {Object.entries(spoiledCount).map(([name, count]) => (
-                                            <Badge key={name} variant="destructive" className="text-base py-1">
-                                                {name} {count > 1 && `x${count}`}
-                                            </Badge>
-                                        ))}
-                                    </div>
-                                  </CardContent>
-                                </Card>
-                            )}
-                            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                                <div className="flex items-center gap-2">
+                                    </CardContent>
+                                  </Card>
+                              )}
+                              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                                  <div className="flex items-center gap-2">
+                                      <Input
+                                          type="text"
+                                          placeholder="Add more items (e.g., olive oil, salt)"
+                                          value={additionalIngredient}
+                                          onChange={(e) => setAdditionalIngredient(e.target.value)}
+                                          onKeyDown={(e) => e.key === 'Enter' && handleAddIngredient()}
+                                          disabled={isLoading}
+                                      />
+                                      <Button onClick={handleAddIngredient} disabled={isLoading || !additionalIngredient} variant="outline" size="icon">
+                                          <Plus className="h-4 w-4" />
+                                          <span className="sr-only">Add Ingredient</span>
+                                      </Button>
+                                  </div>
+                                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                                     <Input
                                         type="text"
-                                        placeholder="Add more items (e.g., olive oil, salt)"
-                                        value={additionalIngredient}
-                                        onChange={(e) => setAdditionalIngredient(e.target.value)}
-                                        onKeyDown={(e) => e.key === 'Enter' && handleAddIngredient()}
+                                        placeholder="Optional: Specify a cuisine (e.g., Italian)"
+                                        value={cuisine}
+                                        onChange={(e) => setCuisine(e.target.value)}
                                         disabled={isLoading}
                                     />
-                                    <Button onClick={handleAddIngredient} disabled={isLoading || !additionalIngredient} variant="outline" size="icon">
-                                        <Plus className="h-4 w-4" />
-                                        <span className="sr-only">Add Ingredient</span>
-                                    </Button>
-                                </div>
-                                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                                    <Select onValueChange={setCategory} value={category} disabled={isLoading}>
+                                      <SelectTrigger>
+                                        <SelectValue placeholder="Optional: Select a category" />
+                                      </SelectTrigger>
+                                      <SelectContent>
+                                        <SelectItem value="Breakfast">Breakfast</SelectItem>
+                                        <SelectItem value="Lunch">Lunch</SelectItem>
+                                        <SelectItem value="Dinner">Dinner</SelectItem>
+                                        <SelectItem value="Snack">Snack</SelectItem>
+                                      </SelectContent>
+                                    </Select>
+                                  </div>
+                              </div>
+                              <div className="flex items-center gap-4">
+                                <Button onClick={() => onSuggest()} disabled={isSuggesting} className="w-full text-base py-6">
+                                    {isSuggesting ? <Loader2 className="mr-2 h-5 w-5 animate-spin" /> : <ChefHat className="mr-2 h-5 w-5" />}
+                                    {isSuggesting ? 'Generating Recipes...' : 'Suggest Recipes'}
+                                </Button>
+                                <Button onClick={onSendAlerts} disabled={isSendingAlert} variant="outline" className="shrink-0">
+                                    {isSendingAlert ? <Loader2 className="h-5 w-5 animate-spin" /> : <Bell className="h-5 w-5" />}
+                                    <span className="sr-only">Send Expiration Alerts</span>
+                                </Button>
+                              </div>
+                          </>
+                      ) : (
+                          <div className="space-y-4 text-center">
+                              <Bot className="h-12 w-12 mx-auto text-primary" />
+                              <h3 className="text-xl font-headline">Recipe Planner AI</h3>
+                              <p className="text-muted-foreground">What do you want to cook today? Tell me the name of a dish, and I'll generate a full cooking plan for you.</p>
+                               <div className="flex items-center gap-2">
                                   <Input
                                       type="text"
-                                      placeholder="Optional: Specify a cuisine (e.g., Italian)"
-                                      value={cuisine}
-                                      onChange={(e) => setCuisine(e.target.value)}
-                                      disabled={isLoading}
+                                      placeholder="e.g., Classic Spaghetti Carbonara"
+                                      value={plannerInput}
+                                      onChange={(e) => setPlannerInput(e.target.value)}
+                                      onKeyDown={(e) => e.key === 'Enter' && onGeneratePlan()}
+                                      disabled={isPlanning}
                                   />
-                                  <Select onValueChange={setCategory} value={category} disabled={isLoading}>
-                                    <SelectTrigger>
-                                      <SelectValue placeholder="Optional: Select a category" />
-                                    </SelectTrigger>
-                                    <SelectContent>
-                                      <SelectItem value="Breakfast">Breakfast</SelectItem>
-                                      <SelectItem value="Lunch">Lunch</SelectItem>
-                                      <SelectItem value="Dinner">Dinner</SelectItem>
-                                      <SelectItem value="Snack">Snack</SelectItem>
-                                    </SelectContent>
-                                  </Select>
-                                </div>
-                            </div>
-                            <div className="flex items-center gap-4">
-                              <Button onClick={() => onSuggest()} disabled={isSuggesting} className="w-full text-base py-6">
-                                  {isSuggesting ? <Loader2 className="mr-2 h-5 w-5 animate-spin" /> : <ChefHat className="mr-2 h-5 w-5" />}
-                                  {isSuggesting ? 'Generating Recipes...' : 'Suggest Recipes'}
-                              </Button>
-                              <Button onClick={onSendAlerts} disabled={isSendingAlert} variant="outline" className="shrink-0">
-                                  {isSendingAlert ? <Loader2 className="h-5 w-5 animate-spin" /> : <Bell className="h-5 w-5" />}
-                                  <span className="sr-only">Send Expiration Alerts</span>
-                              </Button>
-                            </div>
-                        </>
-                    ) : (
-                        <div className="space-y-4 text-center">
-                            <Bot className="h-12 w-12 mx-auto text-primary" />
-                            <h3 className="text-xl font-headline">Recipe Planner AI</h3>
-                            <p className="text-muted-foreground">What do you want to cook today? Tell me the name of a dish, and I'll generate a full cooking plan for you.</p>
-                             <div className="flex items-center gap-2">
-                                <Input
-                                    type="text"
-                                    placeholder="e.g., Classic Spaghetti Carbonara"
-                                    value={plannerInput}
-                                    onChange={(e) => setPlannerInput(e.target.value)}
-                                    onKeyDown={(e) => e.key === 'Enter' && onGeneratePlan()}
-                                    disabled={isPlanning}
-                                />
-                                <Button onClick={onGeneratePlan} disabled={isPlanning || !plannerInput}>
-                                    {isPlanning ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Sparkles className="mr-2 h-4 w-4" />}
-                                    Generate Plan
-                                </Button>
-                            </div>
+                                  <Button onClick={onGeneratePlan} disabled={isPlanning || !plannerInput}>
+                                      {isPlanning ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Sparkles className="mr-2 h-4 w-4" />}
+                                      Generate Plan
+                                  </Button>
+                              </div>
+                          </div>
+                      )}
+                  </CardContent>
+              </Card>
+            )}
+            
+            {recipePlan && (
+              <Card className="shadow-lg">
+                  <CardHeader>
+                      <CardTitle className="font-headline text-3xl flex items-center gap-3">
+                          <ClipboardCheck className="h-8 w-8 text-primary" />
+                          {recipePlan.recipeName}
+                      </CardTitle>
+                  </CardHeader>
+                  <CardContent className="space-y-6">
+                      <p className="text-lg text-muted-foreground italic">{recipePlan.description}</p>
+                      
+                      <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+                          <div className="md:col-span-1">
+                              <h3 className="font-bold text-xl mb-3 border-b pb-2">Ingredients</h3>
+                              <ul className="list-disc list-inside space-y-1">
+                                  {recipePlan.ingredients.map((ing, i) => <li key={i}>{ing}</li>)}
+                              </ul>
+                          </div>
+                          <div className="md:col-span-2">
+                               <h3 className="font-bold text-xl mb-3 border-b pb-2">Cooking Steps</h3>
+                               <div className="space-y-4">
+                                  {recipePlan.steps.map((step, i) => (
+                                      <div key={i}>
+                                          <h4 className="font-bold text-lg">{i + 1}. {step.stepTitle}</h4>
+                                          <p className="pl-4 text-muted-foreground">{step.instructions}</p>
+                                      </div>
+                                  ))}
+                               </div>
+                          </div>
+                      </div>
+                  </CardContent>
+              </Card>
+            )}
+
+            {(recipes.length > 0 || favorites.length > 0) && appMode === 'suggestions' && !recipePlan && (
+              <Tabs defaultValue="suggestions" className="w-full">
+                <TabsList className="grid w-full grid-cols-3">
+                  <TabsTrigger value="suggestions">Suggestions</TabsTrigger>
+                  <TabsTrigger value="favorites">My Favorites ({favorites.length})</TabsTrigger>
+                  <TabsTrigger value="activity">Past Activity</TabsTrigger>
+                </TabsList>
+                <TabsContent value="suggestions">
+                    <div className="w-full">
+                        <h2 className="text-3xl font-bold text-center mb-8 font-headline">Enjoy your meal!</h2>
+                        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 mt-6">
+                          {recipes.map((recipe, index) => (
+                            <RecipeCard 
+                                key={index} 
+                                recipe={recipe} 
+                                onSelect={setSelectedRecipe}
+                                onToggleFavorite={toggleFavorite}
+                                isFavorited={isFavorited(recipe)}
+                            />
+                          ))}
                         </div>
-                    )}
-                </CardContent>
-            </Card>
-          )}
-          
-          {recipePlan && (
-            <Card className="shadow-lg">
-                <CardHeader>
-                    <CardTitle className="font-headline text-3xl flex items-center gap-3">
-                        <ClipboardCheck className="h-8 w-8 text-primary" />
-                        {recipePlan.recipeName}
-                    </CardTitle>
-                </CardHeader>
-                <CardContent className="space-y-6">
-                    <p className="text-lg text-muted-foreground italic">{recipePlan.description}</p>
-                    
-                    <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-                        <div className="md:col-span-1">
-                            <h3 className="font-bold text-xl mb-3 border-b pb-2">Ingredients</h3>
-                            <ul className="list-disc list-inside space-y-1">
-                                {recipePlan.ingredients.map((ing, i) => <li key={i}>{ing}</li>)}
-                            </ul>
-                        </div>
-                        <div className="md:col-span-2">
-                             <h3 className="font-bold text-xl mb-3 border-b pb-2">Cooking Steps</h3>
-                             <div className="space-y-4">
-                                {recipePlan.steps.map((step, i) => (
-                                    <div key={i}>
-                                        <h4 className="font-bold text-lg">{i + 1}. {step.stepTitle}</h4>
-                                        <p className="pl-4 text-muted-foreground">{step.instructions}</p>
-                                    </div>
-                                ))}
-                             </div>
+                        <div className="mt-8 text-center">
+                            <Button onClick={() => onSuggest(true)} disabled={isSuggesting} variant="outline" className="text-base py-6">
+                                {isSuggesting ? <Loader2 className="mr-2 h-5 w-5 animate-spin" /> : <Plus className="mr-2 h-5 w-5" />}
+                                {isSuggesting ? 'Getting More...' : 'Suggest More Recipes'}
+                            </Button>
                         </div>
                     </div>
-                </CardContent>
-            </Card>
-          )}
-
-          {(recipes.length > 0 || favorites.length > 0) && appMode === 'suggestions' && !recipePlan && (
-            <Tabs defaultValue="suggestions" className="w-full">
-              <TabsList className="grid w-full grid-cols-2">
-                <TabsTrigger value="suggestions">Suggestions</TabsTrigger>
-                <TabsTrigger value="favorites">My Favorites ({favorites.length})</TabsTrigger>
-              </TabsList>
-              <TabsContent value="suggestions">
+                </TabsContent>
+                <TabsContent value="favorites">
                   <div className="w-full">
-                      <h2 className="text-3xl font-bold text-center mb-8 font-headline">Enjoy your meal!</h2>
-                      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 mt-6">
-                        {recipes.map((recipe, index) => (
-                          <RecipeCard 
-                              key={index} 
-                              recipe={recipe} 
-                              onSelect={setSelectedRecipe}
-                              onToggleFavorite={toggleFavorite}
-                              isFavorited={isFavorited(recipe)}
-                          />
-                        ))}
-                      </div>
-                      <div className="mt-8 text-center">
-                          <Button onClick={() => onSuggest(true)} disabled={isSuggesting} variant="outline" className="text-base py-6">
-                              {isSuggesting ? <Loader2 className="mr-2 h-5 w-5 animate-spin" /> : <Plus className="mr-2 h-5 w-5" />}
-                              {isSuggesting ? 'Getting More...' : 'Suggest More Recipes'}
-                          </Button>
-                      </div>
+                      <h2 className="text-3xl font-bold text-center mb-8 font-headline">My Favorite Recipes</h2>
+                      {favorites.length > 0 ? (
+                        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 mt-6">
+                          {favorites.map((recipe, index) => (
+                            <RecipeCard 
+                                key={index} 
+                                recipe={recipe} 
+                                onSelect={setSelectedRecipe}
+                                onToggleFavorite={toggleFavorite}
+                                isFavorited={isFavorited(recipe)}
+                            />
+                          ))}
+                        </div>
+                      ) : (
+                        <p className="text-center text-muted-foreground mt-8">You haven't favorited any recipes yet. Click the heart on a recipe to save it!</p>
+                      )}
                   </div>
-              </TabsContent>
-              <TabsContent value="favorites">
-                <div className="w-full">
-                    <h2 className="text-3xl font-bold text-center mb-8 font-headline">My Favorite Recipes</h2>
-                    {favorites.length > 0 ? (
-                      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 mt-6">
-                        {favorites.map((recipe, index) => (
-                          <RecipeCard 
-                              key={index} 
-                              recipe={recipe} 
-                              onSelect={setSelectedRecipe}
-                              onToggleFavorite={toggleFavorite}
-                              isFavorited={isFavorited(recipe)}
-                          />
-                        ))}
-                      </div>
-                    ) : (
-                      <p className="text-center text-muted-foreground mt-8">You haven't favorited any recipes yet. Click the heart on a recipe to save it!</p>
-                    )}
-                </div>
-              </TabsContent>
-            </Tabs>
-          )}
-        </div>
-      </main>
-      
-      <Dialog open={!!selectedRecipe} onOpenChange={() => setSelectedRecipe(null)}>
-        <DialogContent className="max-w-2xl">
-          <DialogHeader>
-            <DialogTitle className="font-headline text-3xl mb-4">{selectedRecipe?.name}</DialogTitle>
-          </DialogHeader>
-          {selectedRecipe && (
-            <div>
-              <Image src={selectedRecipe.imageUrl || "https://placehold.co/600x400.png"} alt={selectedRecipe.name} width={600} height={400} className="rounded-lg object-cover w-full h-64 mb-6" data-ai-hint={getRecipeImageHint(selectedRecipe.name)}/>
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-6 text-foreground">
-                <div>
-                  <h3 className="font-bold text-lg mb-2 border-b pb-2">Ingredients</h3>
-                  <ul className="list-disc list-inside space-y-1">
-                    {selectedRecipe.ingredients.map((ing, i) => <li key={i}>{ing}</li>)}
-                  </ul>
-                </div>
-                <div>
-                  <h3 className="font-bold text-lg mb-2 border-b pb-2">Instructions</h3>
-                  <div className="whitespace-pre-wrap text-sm leading-relaxed">{selectedRecipe.instructions}</div>
+                </TabsContent>
+                <TabsContent value="activity">
+                    <div className="w-full text-center py-16">
+                        <History className="h-12 w-12 mx-auto text-muted-foreground" />
+                        <h2 className="text-2xl font-bold text-center mt-4 mb-2 font-headline">Your Past Activity</h2>
+                        <p className="text-center text-muted-foreground">Please log in to see your past ingredients and viewed recipes.</p>
+                        <Button className="mt-4">Log In</Button>
+                    </div>
+                </TabsContent>
+              </Tabs>
+            )}
+          </div>
+        </main>
+        
+        <Dialog open={!!selectedRecipe} onOpenChange={() => setSelectedRecipe(null)}>
+          <DialogContent className="max-w-2xl">
+            <DialogHeader>
+              <DialogTitle className="font-headline text-3xl mb-4">{selectedRecipe?.name}</DialogTitle>
+            </DialogHeader>
+            {selectedRecipe && (
+              <div>
+                <Image src={selectedRecipe.imageUrl || "https://placehold.co/600x400.png"} alt={selectedRecipe.name} width={600} height={400} className="rounded-lg object-cover w-full h-64 mb-6" data-ai-hint={getRecipeImageHint(selectedRecipe.name)}/>
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-6 text-foreground">
+                  <div>
+                    <h3 className="font-bold text-lg mb-2 border-b pb-2">Ingredients</h3>
+                    <ul className="list-disc list-inside space-y-1">
+                      {selectedRecipe.ingredients.map((ing, i) => <li key={i}>{ing}</li>)}
+                    </ul>
+                  </div>
+                  <div>
+                    <h3 className="font-bold text-lg mb-2 border-b pb-2">Instructions</h3>
+                    <div className="whitespace-pre-wrap text-sm leading-relaxed">{selectedRecipe.instructions}</div>
+                  </div>
                 </div>
               </div>
-            </div>
-          )}
-        </DialogContent>
-      </Dialog>
-      
-      <Dialog open={spoilageDialogOpen} onOpenChange={setSpoilageDialogOpen}>
-        <DialogContent className="max-w-md">
-            <DialogHeader>
-                <DialogTitle className="font-headline text-2xl">Check Freshness: {spoilageCheck.ingredient?.name}</DialogTitle>
-            </DialogHeader>
-            <div className="space-y-4">
-                <canvas ref={canvasRef} className="hidden"></canvas>
-                {hasCameraPermission === null && (
-                    <div className="flex flex-col items-center justify-center h-48">
-                        <Loader2 className="h-8 w-8 animate-spin text-muted-foreground"/>
-                        <p className="mt-4 text-muted-foreground">Requesting camera access...</p>
-                    </div>
-                )}
+            )}
+          </DialogContent>
+        </Dialog>
+        
+        <Dialog open={spoilageDialogOpen} onOpenChange={setSpoilageDialogOpen}>
+          <DialogContent className="max-w-md">
+              <DialogHeader>
+                  <DialogTitle className="font-headline text-2xl">Check Freshness: {spoilageCheck.ingredient?.name}</DialogTitle>
+              </DialogHeader>
+              <div className="space-y-4">
+                  <canvas ref={canvasRef} className="hidden"></canvas>
+                  {hasCameraPermission === null && (
+                      <div className="flex flex-col items-center justify-center h-48">
+                          <Loader2 className="h-8 w-8 animate-spin text-muted-foreground"/>
+                          <p className="mt-4 text-muted-foreground">Requesting camera access...</p>
+                      </div>
+                  )}
 
-                {hasCameraPermission === true && (
-                    <div className="flex flex-col items-center gap-4">
-                        <div className="w-full aspect-video bg-black rounded-md overflow-hidden relative">
-                           <video ref={videoRef} className="w-full h-full object-cover" autoPlay muted playsInline />
-                           <div className="absolute inset-0 bg-black/20 flex items-center justify-center">
-                                <div className="w-2/3 h-2/3 border-2 border-dashed border-white/50 rounded-lg"/>
-                           </div>
-                        </div>
-                        <Button onClick={handleCaptureAndScan} disabled={isCheckingSpoilage} className="w-full">
-                            {isCheckingSpoilage ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Camera className="mr-2 h-4 w-4" />}
-                            {isCheckingSpoilage ? 'Analyzing...' : 'Scan Vegetable'}
-                        </Button>
-                    </div>
-                )}
-                
-                {hasCameraPermission === false && (
-                    <Alert>
-                        <Video className="h-4 w-4" />
-                        <AlertTitle>Camera Not Available</AlertTitle>
-                        <AlertDescription>
-                            Camera access was denied or is not available. You can upload a photo instead.
-                            <Label htmlFor="spoilage-upload" className="mt-4 inline-block w-full text-center p-2 bg-primary text-primary-foreground rounded-md cursor-pointer hover:bg-primary/90">
-                                Upload Photo
-                                <Input id="spoilage-upload" type="file" className="hidden" onChange={handleSpoilageFileChange} accept="image/png, image/jpeg, image/webp" />
-                            </Label>
-                        </AlertDescription>
-                    </Alert>
-                )}
-                
-                {isCheckingSpoilage && !spoilageCheck.result && (
-                     <div className="flex items-center justify-center h-24">
-                        <Loader2 className="h-8 w-8 animate-spin text-muted-foreground"/>
-                     </div>
-                )}
+                  {hasCameraPermission === true && (
+                      <div className="flex flex-col items-center gap-4">
+                          <div className="w-full aspect-video bg-black rounded-md overflow-hidden relative">
+                             <video ref={videoRef} className="w-full h-full object-cover" autoPlay muted playsInline />
+                             <div className="absolute inset-0 bg-black/20 flex items-center justify-center">
+                                  <div className="w-2/3 h-2/3 border-2 border-dashed border-white/50 rounded-lg"/>
+                             </div>
+                          </div>
+                          <Button onClick={handleCaptureAndScan} disabled={isCheckingSpoilage} className="w-full">
+                              {isCheckingSpoilage ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Camera className="mr-2 h-4 w-4" />}
+                              {isCheckingSpoilage ? 'Analyzing...' : 'Scan Vegetable'}
+                          </Button>
+                      </div>
+                  )}
+                  
+                  {hasCameraPermission === false && (
+                      <Alert>
+                          <Video className="h-4 w-4" />
+                          <AlertTitle>Camera Not Available</AlertTitle>
+                          <AlertDescription>
+                              Camera access was denied or is not available. You can upload a photo instead.
+                              <Label htmlFor="spoilage-upload" className="mt-4 inline-block w-full text-center p-2 bg-primary text-primary-foreground rounded-md cursor-pointer hover:bg-primary/90">
+                                  Upload Photo
+                                  <Input id="spoilage-upload" type="file" className="hidden" onChange={handleSpoilageFileChange} accept="image/png, image/jpeg, image/webp" />
+                              </Label>
+                          </AlertDescription>
+                      </Alert>
+                  )}
+                  
+                  {isCheckingSpoilage && !spoilageCheck.result && (
+                       <div className="flex items-center justify-center h-24">
+                          <Loader2 className="h-8 w-8 animate-spin text-muted-foreground"/>
+                       </div>
+                  )}
 
-                {spoilageCheck.error && (
-                    <Alert variant="destructive">
-                        <AlertCircle className="h-4 w-4" />
-                        <AlertTitle>Analysis Failed</AlertTitle>
-                        <AlertDescription>{spoilageCheck.error}</AlertDescription>
-                    </Alert>
-                )}
-                {spoilageCheck.result && (
-                  <>
-                    {spoilageCheck.result.isVegetable === false ? (
-                       <Card className="border-amber-500 bg-amber-500/10">
-                          <CardHeader>
-                              <CardTitle className="flex items-center gap-2 text-amber-700">
-                                  Vegetable Not Detected
-                              </CardTitle>
-                          </CardHeader>
-                          <CardContent>
-                              <p>{spoilageCheck.result.reason}</p>
-                          </CardContent>
-                       </Card>
-                    ) : (
-                      <Card className={spoilageCheck.result.isSpoiled ? "border-destructive bg-destructive/10" : "border-green-500 bg-green-500/10"}>
-                          <CardHeader>
-                              <CardTitle className={`flex items-center gap-2 ${spoilageCheck.result.isSpoiled ? "text-destructive" : "text-green-700"}`}>
-                                  {spoilageCheck.result.isSpoiled ? 'Likely Spoiled' : 'Looks Fresh'}
-                              </CardTitle>
-                          </CardHeader>
-                          <CardContent className="space-y-2">
-                              <p><span className="font-semibold">Reason:</span> {spoilageCheck.result.reason}</p>
-                              {spoilageCheck.result.confidence !== null && spoilageCheck.result.confidence !== undefined && (
-                                <p><span className="font-semibold">Confidence:</span> {Math.round(spoilageCheck.result.confidence * 100)}%</p>
-                              )}
-                          </CardContent>
-                      </Card>
-                    )}
-                  </>
-                )}
-            </div>
-        </DialogContent>
-      </Dialog>
-    </div>
+                  {spoilageCheck.error && (
+                      <Alert variant="destructive">
+                          <AlertCircle className="h-4 w-4" />
+                          <AlertTitle>Analysis Failed</AlertTitle>
+                          <AlertDescription>{spoilageCheck.error}</AlertDescription>
+                      </Alert>
+                  )}
+                  {spoilageCheck.result && (
+                    <>
+                      {spoilageCheck.result.isVegetable === false ? (
+                         <Card className="border-amber-500 bg-amber-500/10">
+                            <CardHeader>
+                                <CardTitle className="flex items-center gap-2 text-amber-700">
+                                    Vegetable Not Detected
+                                </CardTitle>
+                            </CardHeader>
+                            <CardContent>
+                                <p>{spoilageCheck.result.reason}</p>
+                            </CardContent>
+                         </Card>
+                      ) : (
+                        <Card className={spoilageCheck.result.isSpoiled ? "border-destructive bg-destructive/10" : "border-green-500 bg-green-500/10"}>
+                            <CardHeader>
+                                <CardTitle className={`flex items-center gap-2 ${spoilageCheck.result.isSpoiled ? "text-destructive" : "text-green-700"}`}>
+                                    {spoilageCheck.result.isSpoiled ? 'Likely Spoiled' : 'Looks Fresh'}
+                                </CardTitle>
+                            </CardHeader>
+                            <CardContent className="space-y-2">
+                                <p><span className="font-semibold">Reason:</span> {spoilageCheck.result.reason}</p>
+                                {spoilageCheck.result.confidence !== null && spoilageCheck.result.confidence !== undefined && (
+                                  <p><span className="font-semibold">Confidence:</span> {Math.round(spoilageCheck.result.confidence * 100)}%</p>
+                                )}
+                            </CardContent>
+                        </Card>
+                      )}
+                    </>
+                  )}
+              </div>
+          </DialogContent>
+        </Dialog>
+      </div>
     </TooltipProvider>
   );
 }
