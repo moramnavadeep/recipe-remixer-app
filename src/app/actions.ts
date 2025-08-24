@@ -20,23 +20,17 @@ import type { GenerateRecipeAudioInput } from '@/ai/types/generate-recipe-audio'
 import type { TranslateRecipeInput, TranslateRecipeOutput } from '@/ai/types/translate-recipe';
 
 
-export async function handleExtractIngredients(receiptDataUri: string) {
+export async function handleExtractIngredients(receiptDataUri: string): Promise<ExtractIngredientsOutput> {
   if (!receiptDataUri || !receiptDataUri.startsWith('data:image/')) {
     throw new Error('Invalid receipt image data.');
   }
   const input = { receiptDataUri };
   try {
     const output = await extractIngredients(input);
-    // The flow now handles errors by returning an empty list, 
-    // so we can check that here and provide a specific UI error.
-    if (!output || !output.ingredients || output.ingredients.length === 0) {
-        throw new Error('Failed to process receipt. The image might be unclear or not a valid receipt. Please try another image.');
-    }
     return output;
   } catch (error) {
     console.error('Error extracting ingredients:', error);
-    // Re-throw the specific error from the try block or a generic one
-    throw new Error((error as Error).message || 'An unknown error occurred during ingredient extraction.');
+    throw new Error('Failed to process receipt. The AI may be experiencing high load. Please try again.');
   }
 }
 

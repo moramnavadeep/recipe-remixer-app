@@ -17,20 +17,7 @@ import {
 import { format } from 'date-fns';
 
 export async function extractIngredients(input: ExtractIngredientsInput): Promise<ExtractIngredientsOutput> {
-    try {
-        const output = await extractIngredientsFlow(input);
-        
-        if (!output || !output.ingredients) {
-            console.warn("AI returned empty or invalid ingredient data.");
-            return { ingredients: [] };
-        }
-
-        return output;
-    } catch (err) {
-        console.error("Ingredient extraction flow failed:", err, "input:", input);
-        // Return an empty list instead of throwing an error to the UI
-        return { ingredients: [] };
-    }
+    return extractIngredientsFlow(input);
 }
 
 const extractIngredientsPrompt = ai.definePrompt({
