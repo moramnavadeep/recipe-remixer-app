@@ -529,7 +529,7 @@ export default function RecipeRemixerPage() {
                                   </div>
                                 ))}
                             </div>
-                            {ingredients.some(i => i.shelfLife) && (
+                            {ingredients.some(i => i.shelfLife || i.preservationTip) && (
                                 <Card>
                                   <CardHeader className="p-3">
                                     <CardTitle className="text-lg flex items-center gap-2">
@@ -543,11 +543,11 @@ export default function RecipeRemixerPage() {
                                           <h4 className="font-semibold">Shelf Life</h4>
                                           <h4 className="font-semibold">Preservation Tip</h4>
                                           {ingredients.filter(i => i.shelfLife || i.preservationTip).map((ingredient, index) => (
-                                            <React.Fragment key={index}>
+                                            <React.Fragment key={index}><div className="contents">
                                                 <div className="font-medium pt-1">{ingredient.name}</div>
                                                 <div className="pt-1">{ingredient.shelfLife}</div>
                                                 <div className="text-muted-foreground pt-1">{ingredient.preservationTip}</div>
-                                            </React.Fragment>
+                                            </div></React.Fragment>
                                           ))}
                                       </div>
                                   </CardContent>
