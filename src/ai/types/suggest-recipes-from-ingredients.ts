@@ -24,7 +24,6 @@ const RecipeSchema = z.object({
   ingredients: z.array(z.string()).describe('A list of ingredient names required for the recipe.'),
   instructions: z.string().describe('Step-by-step instructions for preparing the recipe.'),
   imageUrl: z.string().optional().describe('URL of an image for the recipe.'),
-  youtubeUrl: z.string().optional().describe('URL of a relevant YouTube video for the recipe.'),
 });
 
 export const SuggestRecipesOutputSchema = z.object({

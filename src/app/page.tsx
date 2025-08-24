@@ -4,7 +4,7 @@ import { useState, useTransition, ChangeEvent, useRef, useEffect } from 'react';
 import Image from 'next/image';
 import { handleExtractIngredients, handleSuggestRecipes, handleGenerateImage, handleDetectSpoilage, handleSendExpirationAlerts, handleGenerateRecipePlan } from '@/app/actions';
 import { useToast } from '@/hooks/use-toast';
-import { Leaf, Upload, ChefHat, X, Loader2, Plus, Sparkles, AlertCircle, RotateCcw, Clock, Microscope, Star, Bell, Heart, Bot, ClipboardCheck, Video, Camera, Youtube } from 'lucide-react';
+import { Leaf, Upload, ChefHat, X, Loader2, Plus, Sparkles, AlertCircle, RotateCcw, Clock, Microscope, Star, Bell, Heart, Bot, ClipboardCheck, Video, Camera } from 'lucide-react';
 
 import type { ExtractIngredientsOutput } from '@/ai/types/extract-ingredients-from-receipt';
 import type { SuggestRecipesOutput } from '@/ai/types/suggest-recipes-from-ingredients';
@@ -678,16 +678,6 @@ export default function RecipeRemixerPage() {
                   <div className="whitespace-pre-wrap text-sm leading-relaxed">{selectedRecipe.instructions}</div>
                 </div>
               </div>
-              {selectedRecipe.youtubeUrl && (
-                <div className="mt-6">
-                    <Button asChild className="w-full">
-                        <a href={selectedRecipe.youtubeUrl} target="_blank" rel="noopener noreferrer">
-                            <Youtube className="mr-2 h-5 w-5" />
-                            Watch on YouTube
-                        </a>
-                    </Button>
-                </div>
-              )}
             </div>
           )}
         </DialogContent>
