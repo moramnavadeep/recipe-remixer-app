@@ -11,7 +11,7 @@ import { useToast } from '@/hooks/use-toast';
 import type { UserProfile } from '@/types/user';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
-import { LogOut, Loader2, User as UserIcon, AlertCircle, MapPin } from 'lucide-react';
+import { LogOut, Loader2, User as UserIcon, AlertCircle } from 'lucide-react';
 import { Skeleton } from '@/components/ui/skeleton';
 
 export default function ProfilePage() {
@@ -115,12 +115,6 @@ export default function ProfilePage() {
                     )}
                     <CardTitle className="mt-4 text-2xl font-bold">{userProfile.displayName}</CardTitle>
                     <CardDescription>{userProfile.email}</CardDescription>
-                     {userProfile.location && (
-                        <CardDescription className="mt-2 text-xs flex items-center gap-1">
-                            <MapPin className="h-3 w-3" />
-                            Lat: {userProfile.location.latitude.toFixed(2)}, Lon: {userProfile.location.longitude.toFixed(2)}
-                        </CardDescription>
-                    )}
                 </CardHeader>
                 <CardContent className="space-y-4 pt-6">
                     <Button onClick={() => router.push('/')} variant="outline" className="w-full">

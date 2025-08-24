@@ -17,10 +17,10 @@ import type { DetectSpoiledVegetableInput } from '@/ai/types/detect-spoiled-vege
 import type { GenerateRecipePlanInput } from '@/ai/types/generate-recipe-plan';
 import type { GenerateRecipeAudioInput } from '@/ai/types/generate-recipe-audio';
 import type { TranslateRecipeInput, TranslateRecipeOutput } from '@/ai/types/translate-recipe';
-import type { UserProfile, Location } from '@/types/user';
+import type { UserProfile } from '@/types/user';
 
 import { db } from '@/lib/firebase';
-import { doc, getDoc, setDoc, updateDoc } from 'firebase/firestore';
+import { doc, getDoc, setDoc } from 'firebase/firestore';
 
 
 export async function handleExtractIngredients(receiptDataUri: string): Promise<ExtractIngredientsOutput> {
