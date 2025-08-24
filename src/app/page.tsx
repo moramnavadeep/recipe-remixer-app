@@ -499,21 +499,41 @@ export default function FreshNCookPage() {
   const handleGeolocationRequest = () => {
     if (!navigator.geolocation) {
       setCommunityHubState('error');
+      toast({
+        variant: 'destructive',
+        title: 'Geolocation Not Supported',
+        description: 'Your browser does not support geolocation.',
+      });
       return;
     }
     setCommunityHubState('loading');
     navigator.geolocation.getCurrentPosition(
-      (position) => {
-        // In a real app, you'd use these coordinates to query an API.
-        // For now, we'll just simulate success.
-        console.log('Location found:', position.coords);
-        setTimeout(() => {
+      async (position) => {
+        const { latitude, longitude } = position.coords;
+        console.log('Location found:', { latitude, longitude });
+        
+        // This is where you would make the real API call.
+        // For now, we simulate a successful API call.
+        try {
+            // const places = await fetchNearbyPlaces(latitude, longitude);
+            // In a real app, the line above would be an API call to a serverless function
+            // that securely uses the Places API key.
+            // For this prototype, we'll just use the mocked data.
+            await new Promise(resolve => setTimeout(resolve, 1500)); // Simulate network delay
             setCommunityHubState('results');
-        }, 1500)
+        } catch (error) {
+            console.error('Failed to fetch places:', error);
+            setCommunityHubState('error');
+        }
       },
       (error) => {
         console.error('Geolocation error:', error);
-        setCommunityHubState('error');
+        toast({
+          variant: 'destructive',
+          title: 'Location Access Denied',
+          description: 'You must allow location access to find nearby centers.',
+        });
+        setCommunityHubState('prompt'); // Reset to prompt
       }
     );
   };
@@ -1093,3 +1113,5 @@ export default function FreshNCookPage() {
     </TooltipProvider>
   );
 }
+
+    
