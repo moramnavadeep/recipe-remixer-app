@@ -5,6 +5,7 @@ import Image from 'next/image';
 import { handleExtractIngredients, handleSuggestRecipes, handleGenerateImage, handleDetectSpoilage, handleSendExpirationAlerts, handleGenerateRecipePlan } from '@/app/actions';
 import { useToast } from '@/hooks/use-toast';
 import { Leaf, Upload, ChefHat, X, Loader2, Plus, Sparkles, AlertCircle, RotateCcw, Clock, Microscope, Star, Bell, Heart, Bot, ClipboardCheck, Video, Camera, ArrowLeft, Trash2, Info } from 'lucide-react';
+import { format } from 'date-fns';
 
 import type { ExtractIngredientsOutput } from '@/ai/types/extract-ingredients-from-receipt';
 import type { SuggestRecipesOutput } from '@/ai/types/suggest-recipes-from-ingredients';
@@ -130,12 +131,14 @@ export default function RecipeRemixerPage() {
         setCameraStream(null);
       };
     }
+  // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [spoilageDialogOpen, toast]);
 
   // Effect to attach stream to video element
   useEffect(() => {
     if (cameraStream && videoRef.current) {
       videoRef.current.srcObject = cameraStream;
+      videoRef.current.play();
     }
   }, [cameraStream]);
 
@@ -526,6 +529,30 @@ export default function RecipeRemixerPage() {
                                   </div>
                                 ))}
                             </div>
+                            {ingredients.some(i => i.shelfLife) && (
+                                <Card>
+                                  <CardHeader className="p-3">
+                                    <CardTitle className="text-lg flex items-center gap-2">
+                                        <Info className="h-5 w-5 text-primary" />
+                                        Ingredient Freshness
+                                    </CardTitle>
+                                  </CardHeader>
+                                  <CardContent className="p-3 pt-0 text-sm">
+                                      <div className="grid grid-cols-[1fr_1fr_2fr] gap-x-4 gap-y-2 items-center">
+                                          <h4 className="font-semibold">Ingredient</h4>
+                                          <h4 className="font-semibold">Shelf Life</h4>
+                                          <h4 className="font-semibold">Preservation Tip</h4>
+                                          {ingredients.filter(i => i.shelfLife).map((ingredient, index) => (
+                                            <React.Fragment key={index}>
+                                                <div className="font-medium">{ingredient.name}</div>
+                                                <div>{ingredient.shelfLife}</div>
+                                                <div className="text-muted-foreground">{ingredient.preservationTip}</div>
+                                            </React.Fragment>
+                                          ))}
+                                      </div>
+                                  </CardContent>
+                                </Card>
+                            )}
                             {Object.keys(spoiledCount).length > 0 && (
                                 <Card>
                                   <CardHeader className="p-3">
