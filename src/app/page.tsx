@@ -356,12 +356,6 @@ export default function RecipeRemixerPage() {
             <Button size="icon" variant="ghost" className="absolute top-2 right-2 bg-white/70 hover:bg-white rounded-full h-8 w-8 z-10" onClick={(e) => { e.stopPropagation(); onToggleFavorite(recipe);}}>
                 <Heart className={`h-5 w-5 ${isFavorited ? 'text-red-500 fill-current' : 'text-slate-600'}`} />
             </Button>
-            {recipe.usesExpiringIngredient && (
-                <Badge className="absolute top-2 left-2 bg-yellow-400 text-yellow-900 border-yellow-500 z-10">
-                    <Star className="h-3 w-3 mr-1" />
-                    Priority
-                </Badge>
-            )}
         </CardHeader>
         <CardContent className="p-4 flex-grow">
             <CardTitle className="font-headline text-xl">{recipe.name}</CardTitle>
