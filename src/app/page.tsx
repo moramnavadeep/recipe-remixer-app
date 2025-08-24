@@ -513,7 +513,7 @@ export default function RecipeRemixerPage() {
                         <>
                             <div className="p-4 border rounded-lg bg-secondary min-h-[4rem] space-y-2">
                                 {ingredients.map((ingredient, index) => (
-                                  <div key={index}>
+                                  <div key={index} className="inline-block mr-2">
                                     <Badge variant="secondary" className="text-base py-1 pl-3 pr-1 text-secondary-foreground bg-white">
                                         <span className="flex items-center gap-2">
                                           {ingredient.name}
@@ -538,15 +538,16 @@ export default function RecipeRemixerPage() {
                                     </CardTitle>
                                   </CardHeader>
                                   <CardContent className="p-3 pt-0 text-sm">
-                                      <div className="grid grid-cols-[1fr_1fr_2fr] gap-x-4 gap-y-2 items-center">
+                                      <div className="grid grid-cols-[1fr_2fr] gap-x-4 gap-y-2 items-start">
                                           <h4 className="font-semibold">Ingredient</h4>
-                                          <h4 className="font-semibold">Shelf Life</h4>
-                                          <h4 className="font-semibold">Preservation Tip</h4>
-                                          {ingredients.filter(i => i.shelfLife).map((ingredient, index) => (
+                                          <h4 className="font-semibold">Details</h4>
+                                          {ingredients.filter(i => i.shelfLife || i.preservationTip).map((ingredient, index) => (
                                             <React.Fragment key={index}>
-                                                <div className="font-medium">{ingredient.name}</div>
-                                                <div>{ingredient.shelfLife}</div>
-                                                <div className="text-muted-foreground">{ingredient.preservationTip}</div>
+                                                <div className="font-medium pt-1">{ingredient.name}</div>
+                                                <div>
+                                                    {ingredient.shelfLife && <p><strong>Shelf Life:</strong> {ingredient.shelfLife}</p>}
+                                                    {ingredient.preservationTip && <p className="text-muted-foreground">{ingredient.preservationTip}</p>}
+                                                </div>
                                             </React.Fragment>
                                           ))}
                                       </div>
