@@ -6,6 +6,8 @@ import { generateRecipeImage } from '@/ai/flows/generate-recipe-image';
 import { detectSpoiledVegetable } from '@/ai/flows/detect-spoiled-vegetable';
 import { sendExpirationAlerts } from '@/ai/flows/send-expiration-alerts';
 import { generateRecipePlan } from '@/ai/flows/generate-recipe-plan';
+import { generateRecipeAudio } from '@/ai/flows/generate-recipe-audio';
+import { generateRecipeVideo } from '@/ai/flows/generate-recipe-video';
 import { saveActivity } from '@/services/firestore';
 import { auth } from '@/lib/firebase';
 
@@ -14,6 +16,8 @@ import type { SuggestRecipesInput, SuggestRecipesOutput, Recipe } from '@/ai/typ
 import type { GenerateRecipeImageInput } from '@/ai/types/generate-recipe-image';
 import type { DetectSpoiledVegetableInput } from '@/ai/types/detect-spoiled-vegetable';
 import type { GenerateRecipePlanInput } from '@/ai/types/generate-recipe-plan';
+import type { GenerateRecipeAudioInput } from '@/ai/types/generate-recipe-audio';
+import type { GenerateRecipeVideoInput } from '@/ai/types/generate-recipe-video';
 
 export async function handleExtractIngredients(receiptDataUri: string) {
   if (!receiptDataUri || !receiptDataUri.startsWith('data:image/')) {
@@ -22,6 +26,9 @@ export async function handleExtractIngredients(receiptDataUri: string) {
   const input = { receiptDataUri };
   try {
     const output = await extractIngredients(input);
+    if (!output || !output.ingredients || output.ingredients.length === 0) {
+        return { ingredients: [] };
+    }
     return output;
   } catch (error) {
     console.error('Error extracting ingredients:', error);
@@ -109,5 +116,33 @@ export async function handleSaveActivity(userId: string, activity: { type: strin
     } catch (error) {
         console.error('Error saving activity:', error);
         // Don't throw error to user, just log it
+    }
+}
+
+export async function handleGenerateRecipeAudio(text: string, language: string) {
+    if (!text || !language) {
+        throw new Error('Text and language are required to generate audio.');
+    }
+    const input: GenerateRecipeAudioInput = { text, language };
+    try {
+        const output = await generateRecipeAudio(input);
+        return output;
+    } catch (error) {
+        console.error('Error generating recipe audio:', error);
+        throw new Error('Failed to generate recipe audio. Please try again.');
+    }
+}
+
+export async function handleGenerateRecipeVideo(recipeName: string, imageUrl: string) {
+    if (!recipeName || !imageUrl) {
+        throw new Error('Recipe name and image URL are required to generate video.');
+    }
+    const input: GenerateRecipeVideoInput = { recipeName, imageUrl };
+    try {
+        const output = await generateRecipeVideo(input);
+        return output;
+    } catch (error) {
+        console.error('Error generating recipe video:', error);
+        throw new Error('Failed to generate recipe video. Please try again.');
     }
 }

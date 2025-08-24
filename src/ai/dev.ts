@@ -9,3 +9,5 @@ import '@/ai/flows/generate-recipe-image.ts';
 import '@/ai/flows/detect-spoiled-vegetable.ts';
 import '@/ai/flows/send-expiration-alerts.ts';
 import '@/ai/flows/generate-recipe-plan.ts';
+import '@/ai/flows/generate-recipe-audio.ts';
+import '@/ai/flows/generate-recipe-video.ts';

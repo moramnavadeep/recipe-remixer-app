@@ -2,9 +2,9 @@
 
 import React, { useState, useTransition, ChangeEvent, useRef, useEffect } from 'react';
 import Image from 'next/image';
-import { handleExtractIngredients, handleSuggestRecipes, handleGenerateImage, handleDetectSpoilage, handleSendExpirationAlerts, handleGenerateRecipePlan, handleSaveActivity } from '@/app/actions';
+import { handleExtractIngredients, handleSuggestRecipes, handleGenerateImage, handleDetectSpoilage, handleSendExpirationAlerts, handleGenerateRecipePlan, handleSaveActivity, handleGenerateRecipeAudio, handleGenerateRecipeVideo } from '@/app/actions';
 import { useToast } from '@/hooks/use-toast';
-import { Leaf, Upload, ChefHat, X, Loader2, Plus, Sparkles, AlertCircle, RotateCcw, Clock, Microscope, Star, Bell, Heart, Bot, ClipboardCheck, Video, Camera, ArrowLeft, Trash2, Info, History } from 'lucide-react';
+import { Leaf, Upload, ChefHat, X, Loader2, Plus, Sparkles, AlertCircle, RotateCcw, Clock, Microscope, Star, Bell, Heart, Bot, ClipboardCheck, Video, Camera, ArrowLeft, Trash2, Info, History, Languages, Mic, Film } from 'lucide-react';
 import { format, parseISO } from 'date-fns';
 import { useAuth } from '@/hooks/use-auth';
 import { useRouter } from 'next/navigation';
@@ -104,12 +104,18 @@ export default function RecipeRemixerPage() {
 
   const [plannerInput, setPlannerInput] = useState('');
   const [recipePlan, setRecipePlan] = useState<GenerateRecipePlanOutput | null>(null);
+  
+  const [recipeLanguage, setRecipeLanguage] = useState('en');
+  const [recipeAudioUrl, setRecipeAudioUrl] = useState<string | null>(null);
+  const [recipeVideoUrl, setRecipeVideoUrl] = useState<string | null>(null);
 
   const [isExtracting, startExtractTransition] = useTransition();
   const [isSuggesting, startSuggestTransition] = useTransition();
   const [isCheckingSpoilage, startSpoilageCheckTransition] = useTransition();
   const [isSendingAlert, startAlertTransition] = useTransition();
   const [isPlanning, startPlanTransition] = useTransition();
+  const [isGeneratingAudio, startAudioGenerationTransition] = useTransition();
+  const [isGeneratingVideo, startVideoGenerationTransition] = useTransition();
   const isLoading = isExtracting || isSuggesting || isPlanning;
 
   const { toast } = useToast();
@@ -278,6 +284,8 @@ export default function RecipeRemixerPage() {
   
   const handleSelectRecipe = (recipe: Recipe) => {
     setSelectedRecipe(recipe);
+    setRecipeAudioUrl(null);
+    setRecipeVideoUrl(null);
     if(user) {
         handleSaveActivity(user.uid, { type: 'viewed_recipe', data: { name: recipe.name } });
     }
@@ -447,6 +455,38 @@ export default function RecipeRemixerPage() {
           description: e.message || 'An unknown error occurred.',
         });
       }
+    });
+  };
+
+  const onGenerateAudio = () => {
+    if (!selectedRecipe) return;
+    startAudioGenerationTransition(async () => {
+        try {
+            const result = await handleGenerateRecipeAudio(selectedRecipe.instructions, recipeLanguage);
+            setRecipeAudioUrl(result.audioUrl);
+        } catch (e: any) {
+            toast({
+                variant: 'destructive',
+                title: 'Audio Generation Failed',
+                description: e.message || 'An unknown error occurred.',
+            });
+        }
+    });
+  };
+
+  const onGenerateVideo = () => {
+    if (!selectedRecipe || !selectedRecipe.imageUrl) return;
+    startVideoGenerationTransition(async () => {
+        try {
+            const result = await handleGenerateRecipeVideo(selectedRecipe.name, selectedRecipe.imageUrl);
+            setRecipeVideoUrl(result.videoUrl);
+        } catch (e: any) {
+            toast({
+                variant: 'destructive',
+                title: 'Video Generation Failed',
+                description: e.message || 'An unknown error occurred.',
+            });
+        }
     });
   };
 
@@ -862,6 +902,53 @@ export default function RecipeRemixerPage() {
             {selectedRecipe && (
               <div>
                 <Image src={selectedRecipe.imageUrl || "https://placehold.co/600x400.png"} alt={selectedRecipe.name} width={600} height={400} className="rounded-lg object-cover w-full h-64 mb-6" data-ai-hint={getRecipeImageHint(selectedRecipe.name)}/>
+                
+                 <div className="my-4 p-4 bg-secondary rounded-lg">
+                    <h3 className="font-bold text-lg mb-4">Media Hub</h3>
+                    <div className="flex flex-col sm:flex-row gap-4">
+                        {/* Audio Generation */}
+                        <div className="flex-1 space-y-2">
+                           <div className="flex items-center gap-2">
+                                <Select onValueChange={setRecipeLanguage} defaultValue={recipeLanguage}>
+                                    <SelectTrigger className="w-full">
+                                        <SelectValue placeholder="Select Language" />
+                                    </SelectTrigger>
+                                    <SelectContent>
+                                        <SelectItem value="en">English</SelectItem>
+                                        <SelectItem value="es">Spanish</SelectItem>
+                                        <SelectItem value="fr">French</SelectItem>
+                                        <SelectItem value="de">German</SelectItem>
+                                        <SelectItem value="it">Italian</SelectItem>
+                                    </SelectContent>
+                                </Select>
+                                <Button onClick={onGenerateAudio} disabled={isGeneratingAudio}>
+                                    {isGeneratingAudio ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Mic className="mr-2 h-4 w-4" />}
+                                    Listen
+                                </Button>
+                           </div>
+                           {recipeAudioUrl && (
+                                <audio controls src={recipeAudioUrl} className="w-full">
+                                    Your browser does not support the audio element.
+                                </audio>
+                           )}
+                        </div>
+
+                        {/* Video Generation */}
+                        <div className="flex-1 space-y-2">
+                           <Button onClick={onGenerateVideo} disabled={isGeneratingVideo} className="w-full">
+                                {isGeneratingVideo ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Film className="mr-2 h-4 w-4" />}
+                                {isGeneratingVideo ? 'Generating Video...' : 'Generate Recipe Video'}
+                           </Button>
+                           {isGeneratingVideo && <p className="text-sm text-muted-foreground text-center">Video generation can take up to a minute. Please be patient.</p>}
+                           {recipeVideoUrl && (
+                                <video controls src={recipeVideoUrl} className="w-full rounded-md" >
+                                    Your browser does not support the video tag.
+                                </video>
+                           )}
+                        </div>
+                    </div>
+                </div>
+
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-6 text-foreground">
                   <div>
                     <h3 className="font-bold text-lg mb-2 border-b pb-2">Ingredients</h3>
@@ -874,6 +961,7 @@ export default function RecipeRemixerPage() {
                     <div className="whitespace-pre-wrap text-sm leading-relaxed">{selectedRecipe.instructions}</div>
                   </div>
                 </div>
+
               </div>
             )}
           </DialogContent>
