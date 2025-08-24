@@ -2,9 +2,9 @@
 
 import { useState, useTransition, ChangeEvent, useRef, useEffect } from 'react';
 import Image from 'next/image';
-import { handleExtractIngredients, handleSuggestRecipes, handleGenerateImage, handleDetectSpoilage } from '@/app/actions';
+import { handleExtractIngredients, handleSuggestRecipes, handleGenerateImage, handleDetectSpoilage, handleSendExpirationAlerts } from '@/app/actions';
 import { useToast } from '@/hooks/use-toast';
-import { Leaf, Upload, ChefHat, X, Loader2, Plus, Sparkles, AlertCircle, RotateCcw, Clock, Microscope, Star } from 'lucide-react';
+import { Leaf, Upload, ChefHat, X, Loader2, Plus, Sparkles, AlertCircle, RotateCcw, Clock, Microscope, Star, Bell } from 'lucide-react';
 
 import type { ExtractIngredientsOutput } from '@/ai/types/extract-ingredients-from-receipt';
 import type { SuggestRecipesOutput } from '@/ai/types/suggest-recipes-from-ingredients';
@@ -35,6 +35,7 @@ export default function RecipeRemixerPage() {
   const [isExtracting, startExtractTransition] = useTransition();
   const [isSuggesting, startSuggestTransition] = useTransition();
   const [isCheckingSpoilage, startSpoilageCheckTransition] = useTransition();
+  const [isSendingAlert, startAlertTransition] = useTransition();
   const isLoading = isExtracting || isSuggesting;
 
   const { toast } = useToast();
@@ -172,6 +173,24 @@ export default function RecipeRemixerPage() {
       }
     });
   };
+  
+  const onSendAlerts = () => {
+    startAlertTransition(async () => {
+      try {
+        const message = await handleSendExpirationAlerts(ingredients);
+        toast({
+          title: 'Alert Status',
+          description: message,
+        });
+      } catch (e: any) {
+        toast({
+          variant: 'destructive',
+          title: 'Alert Failed',
+          description: e.message || 'An unknown error occurred.',
+        });
+      }
+    });
+  };
 
   useEffect(() => {
     const newRecipes = recipes.filter(recipe => !processedRecipeNames.current.has(recipe.name));
@@ -263,8 +282,12 @@ export default function RecipeRemixerPage() {
 
           {ingredients.length > 0 && recipes.length === 0 && (
             <Card className="shadow-lg">
-                <CardHeader>
+                <CardHeader className="flex flex-row items-center justify-between">
                     <CardTitle className="font-headline text-2xl">Your Ingredients</CardTitle>
+                    <Button onClick={onSendAlerts} disabled={isSendingAlert} variant="outline" size="sm">
+                        {isSendingAlert ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Bell className="mr-2 h-4 w-4" />}
+                        Send Expiration Alerts
+                    </Button>
                 </CardHeader>
                 <CardContent className="space-y-6">
                     <div className="flex flex-wrap gap-2 p-4 border rounded-lg bg-secondary min-h-[4rem]">
@@ -273,10 +296,10 @@ export default function RecipeRemixerPage() {
                                 <span className="flex items-center gap-2">
                                   {ingredient.name}
                                   {ingredient.quantity > 1 && <span className="text-xs font-bold">x{ingredient.quantity}</span>}
-                                  {ingredient.shelfLife && (
+                                  {ingredient.expirationDate && (
                                     <span className="flex items-center gap-1 text-xs opacity-80">
                                       <Clock className="h-3 w-3" />
-                                      {ingredient.shelfLife}
+                                      Expires {new Date(ingredient.expirationDate).toLocaleDateString()}
                                     </span>
                                   )}
                                   {(ingredient.shelfLife) && (

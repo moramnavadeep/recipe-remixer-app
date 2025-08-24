@@ -1,13 +1,3 @@
-/**
- * @fileOverview Types for the detect spoiled vegetable flow.
- *
- * This file defines the input and output types for the detectSpoiledVegetable flow.
- * It exports:
- *  - DetectSpoiledVegetableInputSchema - The Zod schema for the input.
- *  - DetectSpoiledVegetableInput - The TypeScript type for the input.
- *  - DetectSpoiledVegetableOutputSchema - The Zod schema for the output.
- *  - DetectSpoiledVegetableOutput - The TypeScript type for the output.
- */
 import {z} from 'genkit';
 
 export const DetectSpoiledVegetableInputSchema = z.object({
