@@ -31,10 +31,12 @@ export default function LoginPage() {
     const handleSignIn = async () => {
         const provider = new GoogleAuthProvider();
         try {
-            await signInWithPopup(auth, provider);
-            router.push('/');
+            const result = await signInWithPopup(auth, provider);
+            if (result.user) {
+                router.push('/');
+            }
         } catch (error) {
-            console.error("Error signing in with Google", error);
+            console.error("Error signing in with Google:", error);
         }
     };
 
