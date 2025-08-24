@@ -11,11 +11,10 @@ const youtube = google.youtube({
 
 export async function searchYoutube(query: string): Promise<string> {
   const searchQuery = `how to cook ${query} recipe`;
-  const encodedQuery = encodeURIComponent(searchQuery);
-  const fallbackUrl = `https://www.youtube.com/results?search_query=${encodedQuery}`;
+  const fallbackUrl = `https://www.youtube.com/results?search_query=${encodeURIComponent(searchQuery)}`;
 
   if (!process.env.YOUTUBE_API_KEY) {
-    console.warn("YouTube API Key not found. Returning a placeholder search URL.");
+    console.warn("YouTube API Key not found. Returning a fallback search URL.");
     return fallbackUrl;
   }
 
@@ -33,7 +32,7 @@ export async function searchYoutube(query: string): Promise<string> {
       return `https://www.youtube.com/watch?v=${items[0].id.videoId}`;
     }
 
-    console.warn(`No relevant YouTube video found for query: ${query}. Falling back to search URL.`);
+    console.warn(`No relevant YouTube video found for query: "${query}". Falling back to search URL.`);
     return fallbackUrl;
   } catch (error) {
     console.error('Error searching YouTube:', error);
