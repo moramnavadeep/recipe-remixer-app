@@ -50,6 +50,22 @@ const RecipeCard = ({ recipe, onSelect, onToggleFavorite, isFavorited }: { recip
     </Card>
 );
 
+const donationLocations = [
+  { name: 'City General Hospital', address: '123 Health St, Anytown, USA', phone: '555-123-4567', type: 'hospital' },
+  { name: 'Community Food Bank', address: '456 Giving Ave, Anytown, USA', phone: '555-987-6543', type: 'charity' },
+  { name: 'Elm Street Elementary', address: '789 Learning Rd, Anytown, USA', phone: '555-234-5678', type: 'school' },
+  { name: 'Good Samaritan Shelter', address: '101 Help St, Anytown, USA', phone: '555-345-6789', type: 'charity' },
+];
+
+const LocationIcon = ({ type }: { type: string }) => {
+  switch (type) {
+    case 'hospital': return <Hospital className="h-6 w-6" />;
+    case 'charity': return <HandHeart className="h-6 w-6" />;
+    case 'school': return <School className="h-6 w-6" />;
+    default: return <MapPin className="h-6 w-6" />;
+  }
+};
+
 
 export default function FreshNCookPage() {
   const [appMode, setAppMode] = useState<AppMode>('suggestions');
@@ -94,7 +110,6 @@ export default function FreshNCookPage() {
   const [spoilageDialogOpen, setSpoilageDialogOpen] = useState(false);
   const [communityHubOpen, setCommunityHubOpen] = useState(false);
   const [communityHubState, setCommunityHubState] = useState<'prompt' | 'loading' | 'results' | 'error'>('prompt');
-  const [isFindingDonations, setIsFindingDonations] = useState(false);
   const [hasCameraPermission, setHasCameraPermission] = useState<boolean | null>(null);
   const [cameraStream, setCameraStream] = useState<MediaStream | null>(null);
   const videoRef = useRef<HTMLVideoElement>(null);
@@ -1055,51 +1070,20 @@ export default function FreshNCookPage() {
               )}
               {communityHubState === 'results' && (
                 <div className="space-y-4 max-h-[60vh] overflow-y-auto pr-2">
-                  {/* This is a mocked list. A real implementation would fetch this data. */}
-                  <Card>
-                    <CardHeader className="flex flex-row items-start gap-4 p-4">
-                      <div className="bg-primary/10 text-primary p-3 rounded-full">
-                          <Hospital className="h-6 w-6" />
-                      </div>
-                      <div>
-                        <CardTitle className="text-lg">City General Hospital</CardTitle>
-                        <p className="text-sm text-muted-foreground">123 Health St, Anytown, USA</p>
-                      </div>
-                    </CardHeader>
-                  </Card>
-                  <Card>
-                    <CardHeader className="flex flex-row items-start gap-4 p-4">
-                      <div className="bg-primary/10 text-primary p-3 rounded-full">
-                          <HandHeart className="h-6 w-6" />
-                      </div>
-                      <div>
-                        <CardTitle className="text-lg">Community Food Bank</CardTitle>
-                        <p className="text-sm text-muted-foreground">456 Giving Ave, Anytown, USA</p>
-                      </div>
-                    </CardHeader>
-                  </Card>
-                  <Card>
-                    <CardHeader className="flex flex-row items-start gap-4 p-4">
-                      <div className="bg-primary/10 text-primary p-3 rounded-full">
-                          <School className="h-6 w-6" />
-                      </div>
-                      <div>
-                        <CardTitle className="text-lg">Elm Street Elementary</CardTitle>
-                        <p className="text-sm text-muted-foreground">789 Learning Rd, Anytown, USA</p>
-                      </div>
-                    </CardHeader>
-                  </Card>
-                   <Card>
-                    <CardHeader className="flex flex-row items-start gap-4 p-4">
-                      <div className="bg-primary/10 text-primary p-3 rounded-full">
-                          <HandHeart className="h-6 w-6" />
-                      </div>
-                      <div>
-                        <CardTitle className="text-lg">Good Samaritan Shelter</CardTitle>
-                        <p className="text-sm text-muted-foreground">101 Help St, Anytown, USA</p>
-                      </div>
-                    </CardHeader>
-                  </Card>
+                  {donationLocations.map((location, index) => (
+                    <Card key={index}>
+                      <CardHeader className="flex flex-row items-start gap-4 p-4">
+                        <div className="bg-primary/10 text-primary p-3 rounded-full">
+                            <LocationIcon type={location.type} />
+                        </div>
+                        <div className="flex-1">
+                          <CardTitle className="text-lg">{location.name}</CardTitle>
+                          <p className="text-sm text-muted-foreground">{location.address}</p>
+                           <p className="text-sm text-primary font-medium mt-1">{location.phone}</p>
+                        </div>
+                      </CardHeader>
+                    </Card>
+                  ))}
                 </div>
               )}
             </div>
