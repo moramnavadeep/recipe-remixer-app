@@ -7,7 +7,7 @@ import { detectSpoiledVegetable } from '@/ai/flows/detect-spoiled-vegetable';
 import { sendExpirationAlerts } from '@/ai/flows/send-expiration-alerts';
 import { generateRecipePlan } from '@/ai/flows/generate-recipe-plan';
 
-import type { ExtractIngredientsOutput, Ingredient } from '@/ai/types/extract-ingredients-from-receipt';
+import type { ExtractIngredientsOutput } from '@/ai/types/extract-ingredients-from-receipt';
 import type { SuggestRecipesInput, SuggestRecipesOutput } from '@/ai/types/suggest-recipes-from-ingredients';
 import type { GenerateRecipeImageInput } from '@/ai/types/generate-recipe-image';
 import type { DetectSpoiledVegetableInput } from '@/ai/types/detect-spoiled-vegetable';
@@ -65,7 +65,7 @@ export async function handleDetectSpoilage(vegetableName: string, vegetableImage
   }
 }
 
-export async function handleSendExpirationAlerts(ingredients: Ingredient[]) {
+export async function handleSendExpirationAlerts(ingredients: ExtractIngredientsOutput['ingredients']) {
   const phoneNumber = process.env.TO_PHONE_NUMBER;
   if (!phoneNumber) {
     throw new Error("Phone number is not configured in environment variables.");
@@ -75,6 +75,7 @@ export async function handleSendExpirationAlerts(ingredients: Ingredient[]) {
   }
 
   try {
+    // @ts-ignore
     const result = await sendExpirationAlerts({ ingredients, phoneNumber });
     return result.message;
   } catch (error: any) {

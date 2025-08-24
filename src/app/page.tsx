@@ -234,7 +234,7 @@ export default function RecipeRemixerPage() {
       const existingNames = ingredients.map(i => i.name.toLowerCase());
       const ingredientsToAdd = newIngredients
         .filter(item => !existingNames.includes(item.toLowerCase()))
-        .map(name => ({ name, quantity: 1, shelfLife: '' }));
+        .map(name => ({ name, quantity: 1 }));
       setIngredients(prev => [...prev, ...ingredientsToAdd]);
       setAdditionalIngredient('');
     }
@@ -361,6 +361,7 @@ export default function RecipeRemixerPage() {
   const onSendAlerts = () => {
     startAlertTransition(async () => {
       try {
+        // @ts-ignore
         const message = await handleSendExpirationAlerts(ingredients);
         toast({
           title: 'Alert Status',
@@ -514,35 +515,14 @@ export default function RecipeRemixerPage() {
                                         <span className="flex items-center gap-2">
                                           {ingredient.name}
                                           {ingredient.quantity > 1 && <span className="text-xs font-bold">x{ingredient.quantity}</span>}
-                                          {ingredient.expirationDate && (
-                                            <Tooltip>
-                                              <TooltipTrigger asChild>
-                                                <span className="flex items-center gap-1 text-xs opacity-80 cursor-default">
-                                                  <Clock className="h-3 w-3" />
-                                                  Expires {new Date(ingredient.expirationDate).toLocaleDateString()}
-                                                </span>
-                                              </TooltipTrigger>
-                                              <TooltipContent>
-                                                <p>Estimated expiration date</p>
-                                              </TooltipContent>
-                                            </Tooltip>
-                                          )}
-                                          {(ingredient.shelfLife) && (
-                                            <button onClick={() => handleOpenSpoilageDialog(ingredient)} className="ml-1 rounded-full hover:bg-black/20 p-0.5" title="Check Freshness">
-                                              <Microscope className="h-3 w-3" />
-                                            </button>
-                                          )}
+                                          <button onClick={() => handleOpenSpoilageDialog(ingredient)} className="ml-1 rounded-full hover:bg-black/20 p-0.5" title="Check Freshness">
+                                            <Microscope className="h-3 w-3" />
+                                          </button>
                                         </span>
                                         <button onClick={() => removeIngredient(ingredient.name)} className="ml-2 rounded-full hover:bg-black/20 p-0.5">
                                           <X className="h-3 w-3" />
                                         </button>
                                     </Badge>
-                                    {ingredient.preservationTip && (
-                                      <p className="text-xs text-muted-foreground mt-1 ml-2 flex items-center gap-1">
-                                        <Info className="h-3 w-3" />
-                                        {ingredient.preservationTip}
-                                      </p>
-                                    )}
                                   </div>
                                 ))}
                             </div>

@@ -14,32 +14,11 @@ import {
     ExtractIngredientsOutput, 
     ExtractIngredientsOutputSchema
 } from '@/ai/types/extract-ingredients-from-receipt';
-import { addDays, formatISO } from 'date-fns';
 
 
 export async function extractIngredients(input: ExtractIngredientsInput): Promise<ExtractIngredientsOutput> {
-  const rawOutput = await extractIngredientsFlow(input);
-  
-  if (!rawOutput || !rawOutput.ingredients) {
-    return { ingredients: [] };
-  }
-
-  // Calculate expiration dates and add preservation tips
-  const ingredientsWithDetails = rawOutput.ingredients.map(ingredient => {
-    let expirationDate = '';
-    if (ingredient.shelfLife) {
-      // Use the higher end of the shelf life for a more generous expiration date.
-      const daysMatch = ingredient.shelfLife.match(/\d+/g); // Find all numbers
-      if (daysMatch) {
-        const days = Math.max(...daysMatch.map(d => parseInt(d, 10))); // Get the largest number
-        const exp = addDays(new Date(), days);
-        expirationDate = formatISO(exp, { representation: 'date' });
-      }
-    }
-    return { ...ingredient, expirationDate };
-  });
-
-  return { ingredients: ingredientsWithDetails };
+    const output = await extractIngredientsFlow(input);
+    return output || { ingredients: [] };
 }
 
 const extractIngredientsPrompt = ai.definePrompt({
@@ -50,9 +29,7 @@ const extractIngredientsPrompt = ai.definePrompt({
 
   Analyze the receipt image and extract all the food items.
   For each ingredient, identify its quantity from the receipt.
-  For each ingredient that is a fruit or vegetable, provide its typical shelf life (e.g., "5-7 days").
-  For each fresh item (like produce, dairy, or meat), provide a concise, actionable preservation tip (e.g., "Store in a cool, dark place" or "Refrigerate in an airtight container").
-  Return a list of the ingredients with their quantities, shelf lives, and preservation tips.
+  Return a list of the ingredients with their names and quantities.
 
   Receipt Image: {{media url=receiptDataUri}}
   `,
