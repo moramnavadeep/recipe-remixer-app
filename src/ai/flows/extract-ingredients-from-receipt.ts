@@ -48,13 +48,13 @@ const extractIngredientsPrompt = ai.definePrompt({
   output: {schema: ExtractIngredientsOutputSchema},
   prompt: `You are an expert at extracting information from grocery receipts. Analyze the receipt image and extract all food items.
 
-For each item, provide the following:
+For each item, you MUST provide the following information in a structured format:
 1.  'name': The name of the ingredient.
 2.  'quantity': The quantity of the ingredient from the receipt.
-3.  'shelfLife': A brief, estimated shelf life (e.g., "5-7 days").
-4.  'preservationTip': A very short, actionable tip for making it last longer (e.g., "Refrigerate in a paper bag.").
+3.  'shelfLife': A brief, estimated shelf life (e.g., "5-7 days" or "3 months"). DO NOT add any extra conversational text.
+4.  'preservationTip': A very short, actionable tip for making it last longer (e.g., "Refrigerate in a paper bag."). This must be separate from the shelf life. KEEP THIS EXTREMELY CONCISE.
 
-IMPORTANT: Keep the preservationTip extremely concise. Do NOT write long paragraphs.
+IMPORTANT: Do not write long paragraphs or conversational filler. Only provide the requested data fields.
 
 Receipt Image: {{media url=receiptDataUri}}
 `,
