@@ -38,7 +38,16 @@ const detectSpoiledVegetableFlow = ai.defineFlow(
     outputSchema: DetectSpoiledVegetableOutputSchema,
   },
   async input => {
-    const {output} = await prompt(input, { model: 'googleai/gemini-2.0-flash' });
-    return output!;
+    try {
+      const {output} = await prompt(input, { model: 'googleai/gemini-2.0-flash' });
+      return output!;
+    } catch (err) {
+      console.error("Vegetable detection failed:", err, "input:", input);
+      return {
+        isSpoiled: false,
+        reason: "Analysis failed. Please try again with a clearer image.",
+        confidence: 0.0,
+      };
+    }
   }
 );
