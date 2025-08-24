@@ -34,14 +34,14 @@ export async function searchYoutube(query: string): Promise<string> {
 
       if (videoIds.length > 0) {
         const videoDetailsResponse = await youtube.videos.list({
-            part: 'status',
+            part: 'status,contentDetails',
             id: videoIds,
         });
 
         const videoItems = videoDetailsResponse.data.items;
         if (videoItems) {
             for (const video of videoItems) {
-                if (video.status?.privacyStatus === 'public' && video.status?.embeddable) {
+                if (video.status?.privacyStatus === 'public' && video.status?.embeddable && !video.contentDetails?.regionRestriction) {
                     return `https://www.youtube.com/watch?v=${video.id}`;
                 }
             }
@@ -50,7 +50,7 @@ export async function searchYoutube(query: string): Promise<string> {
     }
     
     // If no suitable video was found in the loop
-    console.warn(`No public, embeddable YouTube video found for query: "${query}". Falling back to search URL.`);
+    console.warn(`No public, embeddable, non-restricted YouTube video found for query: "${query}". Falling back to search URL.`);
     return fallbackUrl;
 
   } catch (error) {
