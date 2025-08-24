@@ -17,6 +17,10 @@ import type { DetectSpoiledVegetableInput } from '@/ai/types/detect-spoiled-vege
 import type { GenerateRecipePlanInput } from '@/ai/types/generate-recipe-plan';
 import type { GenerateRecipeAudioInput } from '@/ai/types/generate-recipe-audio';
 import type { TranslateRecipeInput, TranslateRecipeOutput } from '@/ai/types/translate-recipe';
+import type { UserProfile, Location } from '@/types/user';
+
+import { db } from '@/lib/firebase';
+import { doc, getDoc, setDoc } from 'firebase/firestore';
 
 
 export async function handleExtractIngredients(receiptDataUri: string): Promise<ExtractIngredientsOutput> {
@@ -135,4 +139,41 @@ export async function handleTranslateRecipe(recipe: Omit<Recipe, 'imageUrl'>, ta
         console.error('Error translating recipe:', error);
         throw new Error('Failed to translate recipe. Please try again.');
     }
+}
+
+export async function handleCreateUser(user: { uid: string; email: string; displayName: string; photoURL: string; }) {
+    if (!user || !user.uid) {
+        throw new Error("Invalid user data provided.");
+    }
+    const userRef = doc(db, 'users', user.uid);
+    const userDoc = await getDoc(userRef);
+
+    if (!userDoc.exists()) {
+        await setDoc(userRef, {
+            uid: user.uid,
+            email: user.email,
+            displayName: user.displayName,
+            photoURL: user.photoURL,
+            createdAt: new Date().toISOString(),
+            location: null,
+        });
+    }
+}
+
+export async function handleGetUserProfile(uid: string): Promise<UserProfile | null> {
+    if (!uid) return null;
+    const userRef = doc(db, 'users', uid);
+    const userDoc = await getDoc(userRef);
+    if (userDoc.exists()) {
+        return userDoc.data() as UserProfile;
+    }
+    return null;
+}
+
+export async function handleUpdateUserLocation(uid: string, location: Location) {
+    if (!uid || !location) {
+        throw new Error("User ID and location are required.");
+    }
+    const userRef = doc(db, 'users', uid);
+    await setDoc(userRef, { location }, { merge: true });
 }

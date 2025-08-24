@@ -8,6 +8,8 @@ import { useToast } from '@/hooks/use-toast';
 import { Leaf, Upload, ChefHat, X, Loader2, Plus, Sparkles, AlertCircle, RotateCcw, Clock, Microscope, Star, Bell, Heart, Bot, ClipboardCheck, Video, Camera, ArrowLeft, Trash2, Info, History, Languages, Mic, Film, Translate, User, HeartHandshake, MapPin, School, Hospital, HandHeart } from 'lucide-react';
 import { format, parseISO } from 'date-fns';
 import { useRouter } from 'next/navigation';
+import { getAuth, onAuthStateChanged, type User as FirebaseUser } from 'firebase/auth';
+import { app } from '@/lib/firebase';
 
 import type { ExtractIngredientsOutput } from '@/ai/types/extract-ingredients-from-receipt';
 import type { SuggestRecipesOutput } from '@/ai/types/suggest-recipes-from-ingredients';
@@ -64,6 +66,8 @@ export default function FreshNCookPage() {
   const [error, setError] = useState<string | null>(null);
   
   const router = useRouter();
+  const [currentUser, setCurrentUser] = useState<FirebaseUser | null>(null);
+  const auth = getAuth(app);
 
   const [plannerInput, setPlannerInput] = useState('');
   const [recipePlan, setRecipePlan] = useState<GenerateRecipePlanOutput | null>(null);
@@ -92,6 +96,13 @@ export default function FreshNCookPage() {
   const [cameraStream, setCameraStream] = useState<MediaStream | null>(null);
   const videoRef = useRef<HTMLVideoElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
+  
+  useEffect(() => {
+    const unsubscribe = onAuthStateChanged(auth, (user) => {
+      setCurrentUser(user);
+    });
+    return () => unsubscribe();
+  }, [auth]);
   
   const handleOpenSpoilageDialog = (ingredient: Ingredient) => {
     setSpoilageCheck({ ingredient, result: null, error: null });
@@ -457,6 +468,15 @@ export default function FreshNCookPage() {
   };
   
   const onFindDonations = () => {
+    if (!currentUser) {
+        toast({
+            variant: 'destructive',
+            title: 'Please log in',
+            description: 'You must be logged in to find donation centers.'
+        });
+        router.push('/login');
+        return;
+    }
     setCommunityHubOpen(true);
     setIsFindingDonations(true);
     // Simulate API call
@@ -517,9 +537,9 @@ export default function FreshNCookPage() {
                       </Button>
                     </div>
                   )}
-                  <Button onClick={() => router.push('/login')} variant="outline">
+                  <Button onClick={() => router.push(currentUser ? '/profile' : '/login')} variant="outline">
                     <User className="mr-2 h-4 w-4" />
-                    Login
+                    {currentUser ? 'Profile' : 'Login'}
                   </Button>
               </div>
             </div>
@@ -989,7 +1009,7 @@ export default function FreshNCookPage() {
                 Nearby Donation Centers
               </DialogTitle>
               <DialogDescription>
-                Here are some organizations nearby where you can donate your surplus food.
+                Here are some organizations nearby where you can donate your surplus food. This requires your location to be set in your profile.
               </DialogDescription>
             </DialogHeader>
             {isFindingDonations ? (
