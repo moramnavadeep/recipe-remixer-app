@@ -59,7 +59,7 @@ Additional Ingredients:
 {{/if}}
 
 For each recipe, provide the name, ingredients, and instructions.
-For each recipe, use the findRecipeVideo tool to find a relevant YouTube video and include the URL in the youtubeUrl field.
+For each individual recipe suggestion, you MUST use the findRecipeVideo tool to find a relevant YouTube video for that specific recipe, and include the URL in the youtubeUrl field.
 Format the output as a JSON object that matches the schema.
 `,
 });
