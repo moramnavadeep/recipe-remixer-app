@@ -22,6 +22,26 @@ const prompt = ai.definePrompt({
   name: 'suggestRecipesPrompt',
   input: {schema: SuggestRecipesInputSchema},
   output: {schema: SuggestRecipesOutputSchema},
+  config: {
+    safetySettings: [
+        {
+            category: 'HARM_CATEGORY_DANGEROUS_CONTENT',
+            threshold: 'BLOCK_ONLY_HIGH',
+        },
+        {
+            category: 'HARM_CATEGORY_HATE_SPEECH',
+            threshold: 'BLOCK_ONLY_HIGH',
+        },
+        {
+            category: 'HARM_CATEGORY_HARASSMENT',
+            threshold: 'BLOCK_ONLY_HIGH',
+        },
+        {
+            category: 'HARM_CATEGORY_SEXUALLY_EXPLICIT',
+            threshold: 'BLOCK_ONLY_HIGH',
+        }
+    ],
+  },
   prompt: `You are a recipe suggestion expert. Given a list of ingredients, suggest 5 diverse recipes.
 You MUST ONLY use the ingredients provided in the list. Do not add any other major ingredients, especially meats, fish, or poultry, if they are not on the list. You can assume common pantry staples like oil, salt, and pepper are available.
 {{#if cuisine}}
