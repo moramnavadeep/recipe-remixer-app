@@ -255,7 +255,7 @@ export default function RecipeRemixerPage() {
       const existingNames = ingredients.map(i => i.name.toLowerCase());
       const ingredientsToAdd = newIngredients
         .filter(item => !existingNames.includes(item.toLowerCase()))
-        .map(name => ({ name, quantity: 1 }));
+        .map(name => ({ name, quantity: 1, shelfLife: 'N/A' }));
       setIngredients(prev => [...prev, ...ingredientsToAdd]);
       setAdditionalIngredient('');
     }
@@ -515,45 +515,30 @@ export default function RecipeRemixerPage() {
                               <div className="p-4 border rounded-lg bg-secondary min-h-[4rem] space-y-2">
                                   {ingredients.map((ingredient, index) => (
                                     <div key={index} className="inline-block mr-2">
-                                      <Badge variant="secondary" className="text-base py-1 pl-3 pr-1 text-secondary-foreground bg-white">
-                                          <span className="flex items-center gap-2">
-                                            {ingredient.name}
-                                            {ingredient.quantity > 1 && <span className="text-xs font-bold">x{ingredient.quantity}</span>}
-                                            <button onClick={() => handleOpenSpoilageDialog(ingredient)} className="ml-1 rounded-full hover:bg-black/20 p-0.5" title="Check Freshness">
-                                              <Microscope className="h-3 w-3" />
-                                            </button>
-                                          </span>
-                                          <button onClick={() => removeIngredient(ingredient.name)} className="ml-2 rounded-full hover:bg-black/20 p-0.5">
-                                            <X className="h-3 w-3" />
-                                          </button>
-                                      </Badge>
+                                      <Tooltip>
+                                          <TooltipTrigger asChild>
+                                              <Badge variant="secondary" className="text-base py-1 pl-3 pr-1 text-secondary-foreground bg-white">
+                                                  <span className="flex items-center gap-2">
+                                                    {ingredient.name}
+                                                    {ingredient.quantity > 1 && <span className="text-xs font-bold">x{ingredient.quantity}</span>}
+                                                    <button onClick={() => handleOpenSpoilageDialog(ingredient)} className="ml-1 rounded-full hover:bg-black/20 p-0.5" title="Check Freshness">
+                                                      <Microscope className="h-3 w-3" />
+                                                    </button>
+                                                  </span>
+                                                  <button onClick={() => removeIngredient(ingredient.name)} className="ml-2 rounded-full hover:bg-black/20 p-0.5">
+                                                    <X className="h-3 w-3" />
+                                                  </button>
+                                              </Badge>
+                                          </TooltipTrigger>
+                                          {ingredient.shelfLife && (
+                                              <TooltipContent>
+                                                  <p>{ingredient.shelfLife}</p>
+                                              </TooltipContent>
+                                          )}
+                                      </Tooltip>
                                     </div>
                                   ))}
                               </div>
-                              {ingredients.some(i => i.shelfLife || i.preservationTip) && (
-                                  <Card>
-                                    <CardHeader className="p-3">
-                                      <CardTitle className="text-lg flex items-center gap-2">
-                                          <Info className="h-5 w-5 text-primary" />
-                                          Ingredient Freshness
-                                      </CardTitle>
-                                    </CardHeader>
-                                    <CardContent className="p-3 pt-0 text-sm">
-                                        <div className="grid grid-cols-[1fr_1fr_2fr] gap-x-4 gap-y-2 items-start">
-                                            <h4 className="font-semibold">Ingredient</h4>
-                                            <h4 className="font-semibold">Shelf Life</h4>
-                                            <h4 className="font-semibold">Preservation Tip</h4>
-                                            {ingredients.filter(i => i.shelfLife || i.preservationTip).map((ingredient, index) => (
-                                              <React.Fragment key={index}><div className="contents">
-                                                  <div className="font-medium pt-1">{ingredient.name}</div>
-                                                  <div className="pt-1">{ingredient.shelfLife}</div>
-                                                  <div className="text-muted-foreground pt-1">{ingredient.preservationTip}</div>
-                                              </div></React.Fragment>
-                                            ))}
-                                        </div>
-                                    </CardContent>
-                                  </Card>
-                              )}
                               {Object.keys(spoiledCount).length > 0 && (
                                   <Card>
                                     <CardHeader className="p-3">
