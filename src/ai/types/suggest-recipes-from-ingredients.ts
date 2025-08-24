@@ -16,6 +16,7 @@ export const SuggestRecipesInputSchema = z.object({
   additionalIngredients: z.array(z.string()).optional().describe('A list of ingredients that user wants to include'),
   cuisine: z.string().optional().describe('The desired cuisine for the recipes (e.g., Italian, Mexican).'),
   category: z.string().optional().describe('The desired meal category (e.g., Breakfast, Lunch, Dinner, Snack).'),
+  favoriteRecipes: z.array(z.string()).optional().describe('A list of the user\'s favorite recipe names to influence suggestions.'),
 });
 export type SuggestRecipesInput = z.infer<typeof SuggestRecipesInputSchema>;
 

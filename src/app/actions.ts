@@ -26,12 +26,12 @@ export async function handleExtractIngredients(receiptDataUri: string) {
   }
 }
 
-export async function handleSuggestRecipes(ingredients: ExtractIngredientsOutput['ingredients'], additionalIngredients: string[], cuisine: string, category: string) {
+export async function handleSuggestRecipes(ingredients: ExtractIngredientsOutput['ingredients'], additionalIngredients: string[], cuisine: string, category: string, favoriteRecipes: string[]) {
   if (!ingredients || ingredients.length === 0) {
     throw new Error('No ingredients provided.');
   }
   const ingredientNames = ingredients.map(i => i.name);
-  const input: SuggestRecipesInput = { ingredients: ingredientNames, additionalIngredients, cuisine, category };
+  const input: SuggestRecipesInput = { ingredients: ingredientNames, additionalIngredients, cuisine, category, favoriteRecipes };
   try {
     const recipeSuggestions = await suggestRecipes(input);
     

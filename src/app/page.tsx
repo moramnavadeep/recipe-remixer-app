@@ -4,7 +4,7 @@ import { useState, useTransition, ChangeEvent, useRef, useEffect } from 'react';
 import Image from 'next/image';
 import { handleExtractIngredients, handleSuggestRecipes, handleGenerateImage, handleDetectSpoilage, handleSendExpirationAlerts } from '@/app/actions';
 import { useToast } from '@/hooks/use-toast';
-import { Leaf, Upload, ChefHat, X, Loader2, Plus, Sparkles, AlertCircle, RotateCcw, Clock, Microscope, Star, Bell } from 'lucide-react';
+import { Leaf, Upload, ChefHat, X, Loader2, Plus, Sparkles, AlertCircle, RotateCcw, Clock, Microscope, Star, Bell, Heart } from 'lucide-react';
 
 import type { ExtractIngredientsOutput } from '@/ai/types/extract-ingredients-from-receipt';
 import type { SuggestRecipesOutput } from '@/ai/types/suggest-recipes-from-ingredients';
@@ -18,6 +18,7 @@ import { Badge } from '@/components/ui/badge';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 
 type Ingredient = ExtractIngredientsOutput['ingredients'][0];
 type Recipe = SuggestRecipesOutput['recipes'][0];
@@ -29,6 +30,7 @@ export default function RecipeRemixerPage() {
   const [cuisine, setCuisine] = useState('');
   const [category, setCategory] = useState('');
   const [recipes, setRecipes] = useState<Recipe[]>([]);
+  const [favorites, setFavorites] = useState<Recipe[]>([]);
   const [selectedRecipe, setSelectedRecipe] = useState<Recipe | null>(null);
   const [error, setError] = useState<string | null>(null);
 
@@ -43,6 +45,43 @@ export default function RecipeRemixerPage() {
   const processedRecipeNames = useRef(new Set<string>());
   
   const [spoilageCheck, setSpoilageCheck] = useState<{ ingredient: Ingredient | null, image: string | null, result: DetectSpoiledVegetableOutput | null, error: string | null }>({ ingredient: null, image: null, result: null, error: null });
+
+  // Load favorites from localStorage on initial render
+  useEffect(() => {
+    try {
+      const storedFavorites = localStorage.getItem('recipe-remixer-favorites');
+      if (storedFavorites) {
+        setFavorites(JSON.parse(storedFavorites));
+      }
+    } catch (e) {
+      console.error("Failed to parse favorites from localStorage", e);
+    }
+  }, []);
+
+  // Save favorites to localStorage whenever they change
+  useEffect(() => {
+    try {
+      localStorage.setItem('recipe-remixer-favorites', JSON.stringify(favorites));
+    } catch (e) {
+      console.error("Failed to save favorites to localStorage", e);
+    }
+  }, [favorites]);
+
+  const toggleFavorite = (recipe: Recipe) => {
+    setFavorites(prev => {
+      const isFavorited = prev.some(fav => fav.name === recipe.name);
+      if (isFavorited) {
+        return prev.filter(fav => fav.name !== recipe.name);
+      } else {
+        return [...prev, recipe];
+      }
+    });
+  };
+
+  const isFavorited = (recipe: Recipe) => {
+    return favorites.some(fav => fav.name === recipe.name);
+  };
+
 
   const handleFileChange = (event: ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0];
@@ -85,7 +124,8 @@ export default function RecipeRemixerPage() {
     startSuggestTransition(async () => {
       try {
         const additional = additionalIngredient.split(',').map(s => s.trim()).filter(Boolean);
-        const result = await handleSuggestRecipes(ingredients, additional, cuisine, category);
+        const favoriteNames = favorites.map(f => f.name);
+        const result = await handleSuggestRecipes(ingredients, additional, cuisine, category, favoriteNames);
         if (append) {
           setRecipes(prev => [...prev, ...result.recipes]);
         } else {
@@ -221,6 +261,29 @@ export default function RecipeRemixerPage() {
       });
     }
   }, [recipes]);
+  
+  const RecipeCard = ({ recipe, onSelect, onToggleFavorite, isFavorited }: { recipe: Recipe, onSelect: (recipe: Recipe) => void, onToggleFavorite: (recipe: Recipe) => void, isFavorited: boolean }) => (
+    <Card className="flex flex-col overflow-hidden shadow-lg hover:shadow-xl transition-shadow duration-300 relative">
+        <CardHeader className="p-0 relative">
+            <Image src={recipe.imageUrl || "https://placehold.co/600x400.png"} alt={recipe.name} width={600} height={400} className="object-cover w-full h-48" data-ai-hint={getRecipeImageHint(recipe.name)} />
+            <Button size="icon" variant="ghost" className="absolute top-2 right-2 bg-white/70 hover:bg-white rounded-full h-8 w-8 z-10" onClick={() => onToggleFavorite(recipe)}>
+                <Heart className={`h-5 w-5 ${isFavorited ? 'text-red-500 fill-current' : 'text-slate-600'}`} />
+            </Button>
+            {recipe.usesExpiringIngredient && (
+                <Badge className="absolute top-2 left-2 bg-yellow-400 text-yellow-900 border-yellow-500 z-10">
+                    <Star className="h-3 w-3 mr-1" />
+                    Priority
+                </Badge>
+            )}
+        </CardHeader>
+        <CardContent className="p-4 flex-grow">
+            <CardTitle className="font-headline text-xl">{recipe.name}</CardTitle>
+        </CardContent>
+        <CardFooter className="p-4 pt-0">
+            <Button onClick={() => onSelect(recipe)} className="w-full">View Recipe</Button>
+        </CardFooter>
+    </Card>
+  );
 
   return (
     <div className="flex flex-col min-h-screen bg-background text-foreground font-body">
@@ -364,39 +427,56 @@ export default function RecipeRemixerPage() {
             </Card>
           )}
 
-          {recipes.length > 0 && (
-            <div className="w-full">
-                <h2 className="text-3xl font-bold text-center mb-8 font-headline">Enjoy your meal!</h2>
-                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 mt-6">
-                  {recipes.map((recipe, index) => (
-                    <Card key={index} className="flex flex-col overflow-hidden shadow-lg hover:shadow-xl transition-shadow duration-300 relative">
-                        {recipe.usesExpiringIngredient && (
-                            <Badge className="absolute top-2 right-2 bg-yellow-400 text-yellow-900 border-yellow-500 z-10">
-                                <Star className="h-3 w-3 mr-1" />
-                                Priority
-                            </Badge>
-                        )}
-                        <CardHeader className="p-0">
-                            <Image src={recipe.imageUrl || "https://placehold.co/600x400.png"} alt={recipe.name} width={600} height={400} className="object-cover w-full h-48" data-ai-hint={getRecipeImageHint(recipe.name)} />
-                        </CardHeader>
-                        <CardContent className="p-4 flex-grow">
-                            <CardTitle className="font-headline text-xl">{recipe.name}</CardTitle>
-                        </CardContent>
-                        <CardFooter className="p-4 pt-0">
-                            <Button onClick={() => setSelectedRecipe(recipe)} className="w-full">View Recipe</Button>
-                        </CardFooter>
-                    </Card>
-                  ))}
+          {(recipes.length > 0 || favorites.length > 0) && (
+            <Tabs defaultValue="suggestions" className="w-full">
+              <TabsList className="grid w-full grid-cols-2">
+                <TabsTrigger value="suggestions">Suggestions</TabsTrigger>
+                <TabsTrigger value="favorites">My Favorites ({favorites.length})</TabsTrigger>
+              </TabsList>
+              <TabsContent value="suggestions">
+                  <div className="w-full">
+                      <h2 className="text-3xl font-bold text-center mb-8 font-headline">Enjoy your meal!</h2>
+                      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 mt-6">
+                        {recipes.map((recipe, index) => (
+                          <RecipeCard 
+                              key={index} 
+                              recipe={recipe} 
+                              onSelect={setSelectedRecipe}
+                              onToggleFavorite={toggleFavorite}
+                              isFavorited={isFavorited(recipe)}
+                          />
+                        ))}
+                      </div>
+                      <div className="mt-8 text-center">
+                          <Button onClick={() => onSuggest(true)} disabled={isSuggesting} variant="outline" className="text-base py-6">
+                              {isSuggesting ? <Loader2 className="mr-2 h-5 w-5 animate-spin" /> : <Plus className="mr-2 h-5 w-5" />}
+                              {isSuggesting ? 'Getting More...' : 'Suggest More Recipes'}
+                          </Button>
+                      </div>
+                  </div>
+              </TabsContent>
+              <TabsContent value="favorites">
+                <div className="w-full">
+                    <h2 className="text-3xl font-bold text-center mb-8 font-headline">My Favorite Recipes</h2>
+                    {favorites.length > 0 ? (
+                      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 mt-6">
+                        {favorites.map((recipe, index) => (
+                          <RecipeCard 
+                              key={index} 
+                              recipe={recipe} 
+                              onSelect={setSelectedRecipe}
+                              onToggleFavorite={toggleFavorite}
+                              isFavorited={isFavorited(recipe)}
+                          />
+                        ))}
+                      </div>
+                    ) : (
+                      <p className="text-center text-muted-foreground mt-8">You haven't favorited any recipes yet. Click the heart on a recipe to save it!</p>
+                    )}
                 </div>
-                <div className="mt-8 text-center">
-                    <Button onClick={() => onSuggest(true)} disabled={isSuggesting} variant="outline" className="text-base py-6">
-                        {isSuggesting ? <Loader2 className="mr-2 h-5 w-5 animate-spin" /> : <Plus className="mr-2 h-5 w-5" />}
-                        {isSuggesting ? 'Getting More...' : 'Suggest More Recipes'}
-                    </Button>
-                </div>
-            </div>
+              </TabsContent>
+            </Tabs>
           )}
-
         </div>
       </main>
       

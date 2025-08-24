@@ -29,6 +29,11 @@ The user has requested recipes from the following cuisine: {{cuisine}}. Please p
 {{#if category}}
 The user has requested recipes for the following meal category: {{category}}. Please prioritize recipes for this meal type.
 {{/if}}
+{{#if favoriteRecipes}}
+The user has indicated they like the following recipes. Use these as inspiration for your suggestions, tailoring them to their tastes (e.g., similar cuisine, style, or ingredients).
+Favorite Recipes:
+{{#each favoriteRecipes}}- {{this}}\n{{/each}}
+{{/if}}
 
 Ingredients:
 {{#each ingredients}}- {{this}}\n{{/each}}
