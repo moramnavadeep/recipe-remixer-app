@@ -4,7 +4,7 @@ import { useState, useTransition, ChangeEvent, useRef, useEffect } from 'react';
 import Image from 'next/image';
 import { handleExtractIngredients, handleSuggestRecipes, handleGenerateImage, handleDetectSpoilage, handleSendExpirationAlerts, handleGenerateRecipePlan } from '@/app/actions';
 import { useToast } from '@/hooks/use-toast';
-import { Leaf, Upload, ChefHat, X, Loader2, Plus, Sparkles, AlertCircle, RotateCcw, Clock, Microscope, Star, Bell, Heart, Bot, ClipboardCheck, Video, Camera, ArrowLeft } from 'lucide-react';
+import { Leaf, Upload, ChefHat, X, Loader2, Plus, Sparkles, AlertCircle, RotateCcw, Clock, Microscope, Star, Bell, Heart, Bot, ClipboardCheck, Video, Camera, ArrowLeft, Trash2 } from 'lucide-react';
 
 import type { ExtractIngredientsOutput } from '@/ai/types/extract-ingredients-from-receipt';
 import type { SuggestRecipesOutput } from '@/ai/types/suggest-recipes-from-ingredients';
@@ -31,6 +31,7 @@ export default function RecipeRemixerPage() {
 
   const [imagePreview, setImagePreview] = useState<string | null>(null);
   const [ingredients, setIngredients] = useState<Ingredient[]>([]);
+  const [spoiledCount, setSpoiledCount] = useState<Record<string, number>>({});
   const [additionalIngredient, setAdditionalIngredient] = useState('');
   const [cuisine, setCuisine] = useState('');
   const [category, setCategory] = useState('');
@@ -239,6 +240,7 @@ export default function RecipeRemixerPage() {
     setCategory('');
     setRecipePlan(null);
     setPlannerInput('');
+    setSpoiledCount({});
     if (fileInputRef.current) {
       fileInputRef.current.value = '';
     }
@@ -301,24 +303,30 @@ export default function RecipeRemixerPage() {
 
         if (result.isSpoiled) {
           toast({
-            title: "Ingredient Update",
-            description: `The ${ingredientToUpdate.name} was marked as spoiled. If it was in your list, its quantity was reduced.`,
+            title: "Item Spoiled",
+            description: `One ${ingredientToUpdate.name} has been moved to the discard pile.`,
             variant: "destructive"
           });
+          
+          // Update ingredient list and spoiled count
           setIngredients(prev => {
-            const ingredientInState = prev.find(ing => ing.name.toLowerCase() === ingredientToUpdate.name.toLowerCase());
-            if (ingredientInState) {
-              const newQuantity = ingredientInState.quantity - 1;
-              if (newQuantity > 0) {
-                return prev.map(ing => 
-                  ing.name.toLowerCase() === ingredientToUpdate.name.toLowerCase() ? { ...ing, quantity: newQuantity } : ing
-                );
-              } else {
-                return prev.filter(ing => ing.name.toLowerCase() !== ingredientToUpdate.name.toLowerCase());
-              }
+            const ingredientIndex = prev.findIndex(ing => ing.name.toLowerCase() === ingredientToUpdate.name.toLowerCase());
+            if (ingredientIndex === -1) return prev;
+            
+            const currentIngredient = prev[ingredientIndex];
+            if (currentIngredient.quantity > 1) {
+              const updatedIngredients = [...prev];
+              updatedIngredients[ingredientIndex] = { ...currentIngredient, quantity: currentIngredient.quantity - 1 };
+              return updatedIngredients;
+            } else {
+              return prev.filter((_, index) => index !== ingredientIndex);
             }
-            return prev;
           });
+
+          setSpoiledCount(prev => ({
+            ...prev,
+            [ingredientToUpdate.name]: (prev[ingredientToUpdate.name] || 0) + 1
+          }));
         }
       } catch (e: any) {
         setSpoilageCheck(prev => ({ ...prev, result: null, error: e.message || 'An unknown error occurred.' }));
@@ -512,6 +520,25 @@ export default function RecipeRemixerPage() {
                                     </Badge>
                                 ))}
                             </div>
+                            {Object.keys(spoiledCount).length > 0 && (
+                                <Card>
+                                  <CardHeader className="p-3">
+                                    <CardTitle className="text-lg flex items-center gap-2">
+                                        <Trash2 className="h-5 w-5 text-destructive" />
+                                        Discard Pile
+                                    </CardTitle>
+                                  </CardHeader>
+                                  <CardContent className="p-3 pt-0">
+                                    <div className="flex flex-wrap gap-2">
+                                        {Object.entries(spoiledCount).map(([name, count]) => (
+                                            <Badge key={name} variant="destructive" className="text-base py-1">
+                                                {name} {count > 1 && `x${count}`}
+                                            </Badge>
+                                        ))}
+                                    </div>
+                                  </CardContent>
+                                </Card>
+                            )}
                             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                                 <div className="flex items-center gap-2">
                                     <Input
