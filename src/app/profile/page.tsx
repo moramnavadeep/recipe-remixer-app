@@ -11,7 +11,7 @@ import { useToast } from '@/hooks/use-toast';
 import type { UserProfile } from '@/types/user';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
-import { Leaf, LogOut, MapPin, Loader2, User as UserIcon } from 'lucide-react';
+import { LogOut, MapPin, Loader2, User as UserIcon } from 'lucide-react';
 import { Skeleton } from '@/components/ui/skeleton';
 
 export default function ProfilePage() {
@@ -28,12 +28,16 @@ export default function ProfilePage() {
         const unsubscribe = onAuthStateChanged(auth, async (user) => {
             if (user) {
                 setFirebaseUser(user);
-                const profile = await handleGetUserProfile(user.uid);
-                setUserProfile(profile);
+                // Add a small delay to ensure the Firebase client is ready before fetching data.
+                setTimeout(async () => {
+                    const profile = await handleGetUserProfile(user.uid);
+                    setUserProfile(profile);
+                    setIsLoading(false);
+                }, 500);
             } else {
                 router.push('/login');
+                setIsLoading(false);
             }
-            setIsLoading(false);
         });
 
         return () => unsubscribe();
@@ -118,7 +122,12 @@ export default function ProfilePage() {
     }
 
     if (!firebaseUser || !userProfile) {
-        return null; // or a more specific loading/error state
+        // This can happen briefly before redirecting.
+        return (
+             <div className="flex min-h-screen items-center justify-center bg-secondary p-4">
+                <Loader2 className="h-8 w-8 animate-spin" />
+             </div>
+        );
     }
 
     return (
