@@ -6,12 +6,26 @@
  */
 
 import {ai} from '@/ai/genkit';
+import {z} from 'genkit';
 import {
     SuggestRecipesInput, 
     SuggestRecipesInputSchema, 
     SuggestRecipesOutput, 
     SuggestRecipesOutputSchema
 } from '@/ai/types/suggest-recipes-from-ingredients';
+import { searchYoutube } from '@/services/youtube';
+
+const findVideoTool = ai.defineTool(
+  {
+    name: 'findRecipeVideo',
+    description: 'Find a YouTube video for a given recipe name.',
+    inputSchema: z.object({ recipeName: z.string() }),
+    outputSchema: z.string().describe('A YouTube URL for the recipe.'),
+  },
+  async ({ recipeName }) => {
+    return await searchYoutube(recipeName);
+  }
+);
 
 
 export async function suggestRecipes(input: SuggestRecipesInput): Promise<SuggestRecipesOutput> {
@@ -22,7 +36,9 @@ const prompt = ai.definePrompt({
   name: 'suggestRecipesPrompt',
   input: {schema: SuggestRecipesInputSchema},
   output: {schema: SuggestRecipesOutputSchema},
+  tools: [findVideoTool],
   prompt: `You are a recipe suggestion expert. Given a list of ingredients, suggest 5 diverse recipes.
+You MUST ONLY use the ingredients provided in the list. Do not add any other major ingredients, especially meats, fish, or poultry, if they are not on the list. You can assume common pantry staples like oil, salt, and pepper are available.
 {{#if cuisine}}
 The user has requested recipes from the following cuisine: {{cuisine}}. Please prioritize recipes from this cuisine.
 {{/if}}
@@ -43,6 +59,7 @@ Additional Ingredients:
 {{/if}}
 
 For each recipe, provide the name, ingredients, and instructions.
+For each recipe, use the findRecipeVideo tool to find a relevant YouTube video and include the URL in the youtubeUrl field.
 Format the output as a JSON object that matches the schema.
 `,
 });
