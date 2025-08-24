@@ -24,13 +24,14 @@ export async function extractIngredients(input: ExtractIngredientsInput): Promis
     return { ingredients: [] };
   }
 
-  // Calculate expiration dates
-  const ingredientsWithExpiration = rawOutput.ingredients.map(ingredient => {
+  // Calculate expiration dates and add preservation tips
+  const ingredientsWithDetails = rawOutput.ingredients.map(ingredient => {
     let expirationDate = '';
     if (ingredient.shelfLife) {
-      const daysMatch = ingredient.shelfLife.match(/\d+/);
+      // Use the higher end of the shelf life for a more generous expiration date.
+      const daysMatch = ingredient.shelfLife.match(/\d+/g); // Find all numbers
       if (daysMatch) {
-        const days = parseInt(daysMatch[0], 10);
+        const days = Math.max(...daysMatch.map(d => parseInt(d, 10))); // Get the largest number
         const exp = addDays(new Date(), days);
         expirationDate = formatISO(exp, { representation: 'date' });
       }
@@ -38,7 +39,7 @@ export async function extractIngredients(input: ExtractIngredientsInput): Promis
     return { ...ingredient, expirationDate };
   });
 
-  return { ingredients: ingredientsWithExpiration };
+  return { ingredients: ingredientsWithDetails };
 }
 
 const extractIngredientsPrompt = ai.definePrompt({
@@ -47,13 +48,14 @@ const extractIngredientsPrompt = ai.definePrompt({
   output: {schema: ExtractIngredientsOutputSchema},
   prompt: `You are a helpful AI assistant that extracts ingredients from a grocery receipt image.
 
-  Analyze the receipt image and extract all the ingredients mentioned.
+  Analyze the receipt image and extract all the food items.
   For each ingredient, identify its quantity from the receipt.
   For each ingredient that is a fruit or vegetable, provide its typical shelf life (e.g., "5-7 days").
-  Return a list of the ingredients with their quantities and shelf lives.
+  For each fresh item (like produce, dairy, or meat), provide a concise, actionable preservation tip (e.g., "Store in a cool, dark place" or "Refrigerate in an airtight container").
+  Return a list of the ingredients with their quantities, shelf lives, and preservation tips.
 
   Receipt Image: {{media url=receiptDataUri}}
-  `, /* overall prompt */
+  `,
 });
 
 const extractIngredientsFlow = ai.defineFlow(

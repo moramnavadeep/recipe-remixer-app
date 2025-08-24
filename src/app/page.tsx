@@ -4,7 +4,7 @@ import { useState, useTransition, ChangeEvent, useRef, useEffect } from 'react';
 import Image from 'next/image';
 import { handleExtractIngredients, handleSuggestRecipes, handleGenerateImage, handleDetectSpoilage, handleSendExpirationAlerts, handleGenerateRecipePlan } from '@/app/actions';
 import { useToast } from '@/hooks/use-toast';
-import { Leaf, Upload, ChefHat, X, Loader2, Plus, Sparkles, AlertCircle, RotateCcw, Clock, Microscope, Star, Bell, Heart, Bot, ClipboardCheck, Video, Camera, ArrowLeft, Trash2 } from 'lucide-react';
+import { Leaf, Upload, ChefHat, X, Loader2, Plus, Sparkles, AlertCircle, RotateCcw, Clock, Microscope, Star, Bell, Heart, Bot, ClipboardCheck, Video, Camera, ArrowLeft, Trash2, Info } from 'lucide-react';
 
 import type { ExtractIngredientsOutput } from '@/ai/types/extract-ingredients-from-receipt';
 import type { SuggestRecipesOutput } from '@/ai/types/suggest-recipes-from-ingredients';
@@ -21,6 +21,7 @@ import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Switch } from '@/components/ui/switch';
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
 
 type Ingredient = ExtractIngredientsOutput['ingredients'][0];
 type Recipe = SuggestRecipesOutput['recipes'][0];
@@ -414,6 +415,7 @@ export default function RecipeRemixerPage() {
   );
 
   return (
+    <TooltipProvider>
     <div className="flex flex-col min-h-screen bg-background text-foreground font-body">
       <header className="border-b">
         <div className="container mx-auto px-4 sm:px-6 lg:px-8">
@@ -496,17 +498,25 @@ export default function RecipeRemixerPage() {
                 <CardContent className="space-y-6">
                     {appMode === 'suggestions' ? (
                         <>
-                            <div className="flex flex-wrap gap-2 p-4 border rounded-lg bg-secondary min-h-[4rem]">
+                            <div className="p-4 border rounded-lg bg-secondary min-h-[4rem] space-y-2">
                                 {ingredients.map((ingredient, index) => (
-                                    <Badge key={index} variant="secondary" className="text-base py-1 pl-3 pr-1 text-secondary-foreground bg-white">
+                                  <div key={index}>
+                                    <Badge variant="secondary" className="text-base py-1 pl-3 pr-1 text-secondary-foreground bg-white">
                                         <span className="flex items-center gap-2">
                                           {ingredient.name}
                                           {ingredient.quantity > 1 && <span className="text-xs font-bold">x{ingredient.quantity}</span>}
                                           {ingredient.expirationDate && (
-                                            <span className="flex items-center gap-1 text-xs opacity-80">
-                                              <Clock className="h-3 w-3" />
-                                              Expires {new Date(ingredient.expirationDate).toLocaleDateString()}
-                                            </span>
+                                            <Tooltip>
+                                              <TooltipTrigger asChild>
+                                                <span className="flex items-center gap-1 text-xs opacity-80 cursor-default">
+                                                  <Clock className="h-3 w-3" />
+                                                  Expires {new Date(ingredient.expirationDate).toLocaleDateString()}
+                                                </span>
+                                              </TooltipTrigger>
+                                              <TooltipContent>
+                                                <p>Estimated expiration date</p>
+                                              </TooltipContent>
+                                            </Tooltip>
                                           )}
                                           {(ingredient.shelfLife) && (
                                             <button onClick={() => handleOpenSpoilageDialog(ingredient)} className="ml-1 rounded-full hover:bg-black/20 p-0.5" title="Check Freshness">
@@ -518,6 +528,13 @@ export default function RecipeRemixerPage() {
                                           <X className="h-3 w-3" />
                                         </button>
                                     </Badge>
+                                    {ingredient.preservationTip && (
+                                      <p className="text-xs text-muted-foreground mt-1 ml-2 flex items-center gap-1">
+                                        <Info className="h-3 w-3" />
+                                        {ingredient.preservationTip}
+                                      </p>
+                                    )}
+                                  </div>
                                 ))}
                             </div>
                             {Object.keys(spoiledCount).length > 0 && (
@@ -813,5 +830,6 @@ export default function RecipeRemixerPage() {
         </DialogContent>
       </Dialog>
     </div>
+    </TooltipProvider>
   );
 }

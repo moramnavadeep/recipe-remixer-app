@@ -23,7 +23,8 @@ const IngredientSchema = z.object({
   name: z.string().describe('The name of the ingredient.'),
   shelfLife: z.string().optional().describe('The typical shelf life of the ingredient if it is a fruit or vegetable (e.g., "5-7 days").'),
   quantity: z.number().describe('The quantity of the ingredient.'),
-  expirationDate: z.string().optional().describe('The calculated expiration date in ISO 8601 format (YYYY-MM-DD).')
+  expirationDate: z.string().optional().describe('The calculated expiration date in ISO 8601 format (YYYY-MM-DD).'),
+  preservationTip: z.string().optional().describe('A concise tip for preserving the ingredient to maximize its freshness.')
 });
 
 export const ExtractIngredientsOutputSchema = z.object({
