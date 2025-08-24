@@ -46,7 +46,7 @@ export default function LoginPage() {
             <Card className="w-full max-w-sm">
                 <CardHeader className="text-center">
                     <Leaf className="mx-auto h-12 w-12 text-primary" />
-                    <CardTitle className="text-2xl font-bold tracking-tight font-headline mt-4">Welcome Back to Recipe Remixer</CardTitle>
+                    <CardTitle className="text-2xl font-bold tracking-tight font-headline mt-4">Welcome Back to FreshNCook</CardTitle>
                     <CardDescription>Enter your credentials to access your account.</CardDescription>
                 </CardHeader>
                 <CardContent>

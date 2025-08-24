@@ -52,7 +52,7 @@ const sendExpirationAlertsFlow = ai.defineFlow(
       .map(i => `${i.name} (expiring on ${format(new Date(i.expirationDate!), 'MMM dd')})`)
       .join(', ');
 
-    const messageBody = `Heads up from Recipe Remixer! These ingredients are expiring soon: ${expiringItemsText}. Time to cook them up!`;
+    const messageBody = `Heads up from FreshNCook! These ingredients are expiring soon: ${expiringItemsText}. Time to cook them up!`;
 
     try {
       await sendSms(phoneNumber, messageBody);
