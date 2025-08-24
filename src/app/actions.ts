@@ -162,12 +162,18 @@ export async function handleCreateUser(user: { uid: string; email: string; displ
 
 export async function handleGetUserProfile(uid: string): Promise<UserProfile | null> {
     if (!uid) return null;
-    const userRef = doc(db, 'users', uid);
-    const userDoc = await getDoc(userRef);
-    if (userDoc.exists()) {
-        return userDoc.data() as UserProfile;
+    try {
+        const userRef = doc(db, 'users', uid);
+        const userDoc = await getDoc(userRef);
+        if (userDoc.exists()) {
+            return userDoc.data() as UserProfile;
+        }
+        return null;
+    } catch (error) {
+        console.error("Error getting user profile:", error);
+        // Don't throw, just return null. The UI can handle a missing profile.
+        return null;
     }
-    return null;
 }
 
 export async function handleUpdateUserLocation(uid: string, location: Location) {

@@ -3,7 +3,7 @@
 
 import React, { useState, useTransition, ChangeEvent, useRef, useEffect } from 'react';
 import Image from 'next/image';
-import { handleExtractIngredients, handleSuggestRecipes, handleGenerateImage, handleDetectSpoilage, handleSendExpirationAlerts, handleGenerateRecipePlan, handleGenerateRecipeAudio, handleTranslateRecipe } from '@/app/actions';
+import { handleExtractIngredients, handleSuggestRecipes, handleGenerateImage, handleDetectSpoilage, handleSendExpirationAlerts, handleGenerateRecipePlan, handleGenerateRecipeAudio, handleTranslateRecipe, handleGetUserProfile } from '@/app/actions';
 import { useToast } from '@/hooks/use-toast';
 import { Leaf, Upload, ChefHat, X, Loader2, Plus, Sparkles, AlertCircle, RotateCcw, Clock, Microscope, Star, Bell, Heart, Bot, ClipboardCheck, Video, Camera, ArrowLeft, Trash2, Info, History, Languages, Mic, Film, Translate, User, HeartHandshake, MapPin, School, Hospital, HandHeart } from 'lucide-react';
 import { format, parseISO } from 'date-fns';
@@ -15,6 +15,7 @@ import type { ExtractIngredientsOutput } from '@/ai/types/extract-ingredients-fr
 import type { SuggestRecipesOutput } from '@/ai/types/suggest-recipes-from-ingredients';
 import type { DetectSpoiledVegetableOutput } from '@/ai/types/detect-spoiled-vegetable';
 import type { GenerateRecipePlanOutput } from '@/ai/types/generate-recipe-plan';
+import type { UserProfile } from '@/types/user';
 
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -67,6 +68,7 @@ export default function FreshNCookPage() {
   
   const router = useRouter();
   const [currentUser, setCurrentUser] = useState<FirebaseUser | null>(null);
+  const [userProfile, setUserProfile] = useState<UserProfile | null>(null);
   const auth = getAuth(app);
 
   const [plannerInput, setPlannerInput] = useState('');
@@ -98,8 +100,14 @@ export default function FreshNCookPage() {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   
   useEffect(() => {
-    const unsubscribe = onAuthStateChanged(auth, (user) => {
+    const unsubscribe = onAuthStateChanged(auth, async (user) => {
       setCurrentUser(user);
+      if (user) {
+        const profile = await handleGetUserProfile(user.uid);
+        setUserProfile(profile);
+      } else {
+        setUserProfile(null);
+      }
     });
     return () => unsubscribe();
   }, [auth]);
@@ -478,11 +486,13 @@ export default function FreshNCookPage() {
         return;
     }
     setCommunityHubOpen(true);
-    setIsFindingDonations(true);
-    // Simulate API call
-    setTimeout(() => {
-      setIsFindingDonations(false);
-    }, 1500);
+    if (userProfile?.location) {
+        setIsFindingDonations(true);
+        // Simulate API call
+        setTimeout(() => {
+          setIsFindingDonations(false);
+        }, 1500);
+    }
   };
 
   useEffect(() => {
@@ -1017,7 +1027,7 @@ export default function FreshNCookPage() {
                 <Loader2 className="h-8 w-8 animate-spin text-muted-foreground" />
                 <p className="ml-4 text-muted-foreground">Finding nearby locations...</p>
               </div>
-            ) : (
+            ) : userProfile?.location ? (
               <div className="space-y-4 max-h-[60vh] overflow-y-auto pr-2">
                 {/* This is a mocked list. A real implementation would fetch this data. */}
                 <Card>
@@ -1065,6 +1075,16 @@ export default function FreshNCookPage() {
                   </CardHeader>
                 </Card>
               </div>
+            ) : (
+                <div className="text-center py-8">
+                    <p className="text-muted-foreground mb-4">Please set your location in your profile to find nearby donation centers.</p>
+                    <Button onClick={() => {
+                        router.push('/profile');
+                        setCommunityHubOpen(false);
+                    }}>
+                        Go to Profile
+                    </Button>
+                </div>
             )}
           </DialogContent>
         </Dialog>
