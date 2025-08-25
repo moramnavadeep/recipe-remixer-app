@@ -1,3 +1,4 @@
+
 /**
  * @fileOverview Types for the extract ingredients from receipt flow.
  * 
@@ -14,7 +15,7 @@ export const ExtractIngredientsInputSchema = z.object({
   receiptDataUri: z
     .string()
     .describe(
-      'A photo of a grocery receipt, as a data URI that must include a MIME type and use Base64 encoding. Expected format: \'data:<mimetype>;base64,<encoded_data>\'.' /* data uri */
+      'A photo of grocery items or a receipt, as a data URI that must include a MIME type and use Base64 encoding. Expected format: \'data:<mimetype>;base64,<encoded_data>\'.' /* data uri */
     ),
 });
 export type ExtractIngredientsInput = z.infer<typeof ExtractIngredientsInputSchema>;
@@ -28,6 +29,8 @@ const IngredientSchema = z.object({
 export const ExtractIngredientsOutputSchema = z.object({
   ingredients: z
     .array(IngredientSchema)
-    .describe('A list of ingredients extracted from the receipt.'),
+    .describe('A list of ingredients extracted from the image.'),
 });
 export type ExtractIngredientsOutput = z.infer<typeof ExtractIngredientsOutputSchema>;
+
+    

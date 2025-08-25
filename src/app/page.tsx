@@ -250,7 +250,7 @@ export default function FreshNCookPage() {
       try {
         const result = await handleExtractIngredients(imagePreview);
         if (result.ingredients.length === 0) {
-            setError("No ingredients found in the receipt. Please try a clearer image or a valid receipt.");
+            setError("No ingredients found in the image. Please try a clearer image.");
         } else {
             setIngredients(result.ingredients);
         }
@@ -607,9 +607,9 @@ export default function FreshNCookPage() {
                       <CardHeader>
                           <CardTitle className="font-headline text-3xl flex items-center justify-center gap-3">
                               <ChefHat className="h-8 w-8 text-primary" />
-                              <span>Upload a Receipt</span>
+                              <span>Upload Your Pantry Items</span>
                           </CardTitle>
-                           <p className="text-center text-muted-foreground pt-2">Upload a photo of your grocery receipt to get started.</p>
+                           <p className="text-center text-muted-foreground pt-2">Upload a photo of your pantry or a receipt to get started.</p>
                       </CardHeader>
                       <CardContent className="p-8 pt-2">
                           <Label htmlFor="receipt-upload" className="flex flex-col items-center justify-center w-full h-64 border-2 border-dashed rounded-lg cursor-pointer bg-secondary hover:bg-muted transition-colors">
@@ -643,13 +643,13 @@ export default function FreshNCookPage() {
             {imagePreview && ingredients.length === 0 && (
               <Card className="overflow-hidden shadow-lg">
                   <CardHeader>
-                      <CardTitle className="font-headline text-2xl">Your Receipt</CardTitle>
+                      <CardTitle className="font-headline text-2xl">Your Pantry Items</CardTitle>
                   </CardHeader>
                   <CardContent className="flex flex-col items-center gap-6">
-                      <Image src={imagePreview} alt="Receipt preview" width={400} height={600} className="rounded-lg object-contain max-h-[50vh] w-auto border" />
+                      <Image src={imagePreview} alt="Pantry items preview" width={400} height={600} className="rounded-lg object-contain max-h-[50vh] w-auto border" />
                       <Button onClick={onExtract} disabled={isExtracting} className="bg-accent text-accent-foreground hover:bg-accent/90 w-full max-w-sm text-base py-6">
                           {isExtracting ? <Loader2 className="mr-2 h-5 w-5 animate-spin" /> : <Sparkles className="mr-2 h-5 w-5" />}
-                          {isExtracting ? 'Analyzing Receipt...' : 'Extract Ingredients'}
+                          {isExtracting ? 'Analyzing Image...' : 'Extract Ingredients'}
                       </Button>
                   </CardContent>
               </Card>
@@ -1107,3 +1107,5 @@ export default function FreshNCookPage() {
     </TooltipProvider>
   );
 }
+
+    

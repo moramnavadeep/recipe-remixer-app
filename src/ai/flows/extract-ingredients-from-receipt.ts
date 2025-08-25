@@ -1,3 +1,4 @@
+
 'use server';
 /**
  * @fileOverview This file defines a Genkit flow for extracting ingredients from a grocery receipt image.
@@ -24,12 +25,12 @@ const extractIngredientsPrompt = ai.definePrompt({
   name: 'extractIngredientsPrompt',
   input: {schema: ExtractIngredientsInputSchema},
   output: {schema: ExtractIngredientsOutputSchema},
-  prompt: `You are an expert assistant that extracts ingredient information from grocery receipts and organizes it into a structured format.
+  prompt: `You are an expert assistant that extracts food item information from an image of pantry items or a grocery receipt and organizes it into a structured format.
 
-Analyze the receipt image provided. For each food item you identify, you MUST provide the following details:
+Analyze the image provided. For each food item you identify, you MUST provide the following details:
 
 1.  **name**: The name of the ingredient (e.g., Bell Pepper, Tomato). MUST be concise.
-2.  **quantity**: The quantity of the ingredient from the receipt. MUST be a number.
+2.  **quantity**: The quantity of the ingredient. If it's from a receipt, use the quantity shown. If it's a photo of items, estimate the quantity. It MUST be a number.
 3.  **expirationDate**: An estimated expiration date based on the ingredient's typical shelf life, assuming it was purchased today. Today's date is {{currentDate}}. Format the date as YYYY-MM-DD.
 
 **IMPORTANT RULES:**
@@ -37,7 +38,7 @@ Analyze the receipt image provided. For each food item you identify, you MUST pr
 - ✅ Keep the output for each field extremely concise and readable.
 - ✅ DO NOT add any conversational text, warnings, or extra paragraphs. Only return the structured data.
 
-Receipt Image: {{media url=receiptDataUri}}
+Image: {{media url=receiptDataUri}}
 `,
 });
 
@@ -57,3 +58,5 @@ const extractIngredientsFlow = ai.defineFlow(
     return output!;
   }
 );
+
+    
