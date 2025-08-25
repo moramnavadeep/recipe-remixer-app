@@ -69,3 +69,27 @@ The application leverages several powerful models from the Gemini family to deli
 - **[Gemini 2.5 Flash TTS Model](https://cloud.google.com/vertex-ai/docs/generative-ai/text-to-speech/overview)**: A Text-to-Speech model that converts recipe instructions into natural-sounding audio (`generate-recipe-audio`).
 
 This combination of technologies allows for a robust, scalable, and feature-rich application that integrates cutting-edge AI seamlessly into the user experience.
+
+## Challenges Faced & How We Overcame Them
+*Built by Navdeep and Devesh for the hackathon.*
+
+Every project has its hurdles. Here are some of the key challenges we encountered and how we engineered our way through them:
+
+### 1. Ensuring Consistent and Structured AI Output
+- **The Challenge**: Early in development, we found that the AI model would sometimes return data in slightly different or conversational formats. For example, it might add introductory text like "Here are the ingredients I found..." or format dates inconsistently. This made parsing the data on the frontend unreliable and prone to breaking the UI.
+- **Our Solution**: We leveraged a key feature of Genkit: **structured output**. By defining a strict Zod schema for the output of each AI flow (like `ExtractIngredientsOutputSchema`), we instructed the model to always return a clean, predictable JSON object. This approach completely eliminated the need for fragile string parsing on the client-side and made our data handling robust and scalable.
+
+### 2. Providing a Seamless Experience for Asynchronous AI Tasks
+- **The Challenge**: AI image generation is a powerful feature, but it isn't instantaneous. We didn't want users to stare at a blank space on a recipe card while waiting for the image to be created, as this would feel slow and unresponsive.
+- **Our Solution**: We implemented a multi-stage UI update strategy.
+  1. **Immediate Feedback**: As soon as recipes are generated, we display them immediately with placeholder images from `https://placehold.co`.
+  2. **Asynchronous Generation**: In the background, we trigger a separate server action (`handleGenerateImage`) for each new recipe.
+  3. **Real-time Update**: Once the unique image is ready, the frontend receives the new URL and seamlessly updates the `src` of the `Image` component.
+This makes the app feel fast and interactive, while the high-quality, generated content loads in gracefully.
+
+### 3. Designing a User-Friendly Camera Interaction
+- **The Challenge**: The "Check Freshness" feature requires camera access, which can be tricky. We needed to handle permissions gracefully, support different device cameras (front vs. back), and manage the camera stream's lifecycle to avoid performance issues.
+- **Our Solution**: We used React's `useEffect` hook to create a robust camera component.
+  - **Smart Camera Selection**: We first attempt to access the 'environment' (rear) camera, which is ideal for scanning an object. If that fails, we gracefully fall back to any available camera.
+  - **Permission Handling**: The UI provides clear states for requesting permission, when permission is granted, and when it's denied, guiding the user on how to proceed.
+  - **Stream Management**: The `useEffect` hook's cleanup function ensures the camera stream is properly stopped and released when the dialog is closed, which is crucial for performance and respecting user privacy.
