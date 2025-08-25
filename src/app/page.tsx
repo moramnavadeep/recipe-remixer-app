@@ -881,6 +881,7 @@ export default function FreshNCookPage() {
                                           <SelectItem value="hi">Hindi</SelectItem>
                                           <SelectItem value="bn">Bengali</SelectItem>
                                           <SelectItem value="ta">Tamil</SelectItem>
+                                          <SelectItem value="te">Telugu</SelectItem>
                                       </SelectContent>
                                   </Select>
                                   <Button onClick={onGenerateAudio} disabled={isGeneratingAudio || isTranslating}>

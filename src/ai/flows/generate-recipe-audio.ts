@@ -56,6 +56,7 @@ const generateRecipeAudioFlow = ai.defineFlow(
         'hi': 'Antares', // Hindi
         'bn': 'Arcturus', // Bengali
         'ta': 'Canopus', // Tamil
+        'te': 'Indus',   // Telugu
     };
 
     const { media } = await ai.generate({
