@@ -51,10 +51,10 @@ const RecipeCard = ({ recipe, onSelect, onToggleFavorite, isFavorited }: { recip
 );
 
 const donationLocations = [
-  { name: 'City General Hospital', address: '123 Health St, Anytown, USA', phone: '555-123-4567', type: 'hospital' },
-  { name: 'Community Food Bank', address: '456 Giving Ave, Anytown, USA', phone: '555-987-6543', type: 'charity' },
-  { name: 'Elm Street Elementary', address: '789 Learning Rd, Anytown, USA', phone: '555-234-5678', type: 'school' },
-  { name: 'Good Samaritan Shelter', address: '101 Help St, Anytown, USA', phone: '555-345-6789', type: 'charity' },
+  { name: 'The Akshaya Patra Foundation', address: 'Vasanthapura, Bengaluru, Karnataka', phone: '+91 80 3014 3400', type: 'charity' },
+  { name: 'Goonj - Head Office', address: 'Sarita Vihar, New Delhi, Delhi', phone: '+91 11 4140 1216', type: 'charity' },
+  { name: 'Roti Bank by Dabbawala', address: 'Lower Parel, Mumbai, Maharashtra', phone: '+91 98672 21310', type: 'charity' },
+  { name: 'Annapoorna Food Bank', address: 'Banjara Hills, Hyderabad, Telangana', phone: '+91 40 2335 5555', type: 'charity' },
 ];
 
 const LocationIcon = ({ type }: { type: string }) => {
