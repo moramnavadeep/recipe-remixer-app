@@ -475,7 +475,6 @@ export default function FreshNCookPage() {
   
   const onFindDonations = () => {
     setCommunityHubState('loading');
-    setCommunityHubOpen(true);
     
     if (!navigator.geolocation) {
         setCommunityHubState('error');
