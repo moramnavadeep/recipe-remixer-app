@@ -3,9 +3,9 @@
 
 import React, { useState, useTransition, ChangeEvent, useRef, useEffect } from 'react';
 import Image from 'next/image';
-import { handleExtractIngredients, handleSuggestRecipes, handleGenerateImage, handleDetectSpoilage, handleSendExpirationAlerts, handleGenerateRecipePlan, handleGenerateRecipeAudio, handleTranslateRecipe, handleGetUserProfile } from '@/app/actions';
+import { handleExtractIngredients, handleSuggestRecipes, handleGenerateImage, handleDetectSpoilage, handleGenerateRecipePlan, handleGenerateRecipeAudio, handleTranslateRecipe, handleGetUserProfile } from '@/app/actions';
 import { useToast } from '@/hooks/use-toast';
-import { Leaf, Upload, ChefHat, X, Loader2, Plus, Sparkles, AlertCircle, RotateCcw, Clock, Microscope, Star, Bell, Heart, Bot, ClipboardCheck, Video, Camera, ArrowLeft, Trash2, Info, History, Languages, Mic, Film, Translate, User, HeartHandshake, MapPin, School, Hospital, HandHeart, LocateFixed } from 'lucide-react';
+import { Leaf, Upload, ChefHat, X, Loader2, Plus, Sparkles, AlertCircle, RotateCcw, Clock, Microscope, Star, Heart, Bot, ClipboardCheck, Video, Camera, ArrowLeft, Trash2, Info, History, Languages, Mic, Film, Translate, User, HeartHandshake, MapPin, School, Hospital, HandHeart, LocateFixed } from 'lucide-react';
 import { format, parseISO } from 'date-fns';
 import { useRouter } from 'next/navigation';
 import { getAuth, onAuthStateChanged, type User as FirebaseUser } from 'firebase/auth';
@@ -96,7 +96,6 @@ export default function FreshNCookPage() {
   const [isExtracting, startExtractTransition] = useTransition();
   const [isSuggesting, startSuggestTransition] = useTransition();
   const [isCheckingSpoilage, startSpoilageCheckTransition] = useTransition();
-  const [isSendingAlert, startAlertTransition] = useTransition();
   const [isPlanning, startPlanTransition] = useTransition();
   const [isGeneratingAudio, startAudioGenerationTransition] = useTransition();
   const [isTranslating, startTranslationTransition] = useTransition();
@@ -435,24 +434,6 @@ export default function FreshNCookPage() {
     }
   };
   
-  const onSendAlerts = () => {
-    startAlertTransition(async () => {
-      try {
-        const message = await handleSendExpirationAlerts(ingredients);
-        toast({
-          title: 'Alert Status',
-          description: message,
-        });
-      } catch (e: any) {
-        toast({
-          variant: 'destructive',
-          title: 'Alert Failed',
-          description: e.message || 'An unknown error occurred.',
-        });
-      }
-    });
-  };
-  
   const handleLanguageChange = (lang: string) => {
     setRecipeLanguage(lang);
     setRecipeAudioUrl(null);
@@ -768,16 +749,6 @@ export default function FreshNCookPage() {
                                       {isSuggesting ? <Loader2 className="mr-2 h-5 w-5 animate-spin" /> : <ChefHat className="mr-2 h-5 w-5" />}
                                       {isSuggesting ? 'Generating Recipes...' : 'Suggest Recipes'}
                                   </Button>
-                                   <Tooltip>
-                                      <TooltipTrigger asChild>
-                                          <Button onClick={onSendAlerts} disabled={isSendingAlert} variant="outline" size="icon" className="h-full">
-                                              {isSendingAlert ? <Loader2 className="h-5 w-5 animate-spin" /> : <Bell className="h-5 w-5" />}
-                                          </Button>
-                                      </TooltipTrigger>
-                                      <TooltipContent>
-                                          <p>Send expiration alert SMS</p>
-                                      </TooltipContent>
-                                  </Tooltip>
                                 </div>
                             </>
                         ) : (
@@ -1107,5 +1078,3 @@ export default function FreshNCookPage() {
     </TooltipProvider>
   );
 }
-
-    

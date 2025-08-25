@@ -5,7 +5,6 @@ import { extractIngredients } from '@/ai/flows/extract-ingredients-from-receipt'
 import { suggestRecipes } from '@/ai/flows/suggest-recipes-from-ingredients';
 import { generateRecipeImage } from '@/ai/flows/generate-recipe-image';
 import { detectSpoiledVegetable } from '@/ai/flows/detect-spoiled-vegetable';
-import { sendExpirationAlerts } from '@/ai/flows/send-expiration-alerts';
 import { generateRecipePlan } from '@/ai/flows/generate-recipe-plan';
 import { generateRecipeAudio } from '@/ai/flows/generate-recipe-audio';
 import { translateRecipe } from '@/ai/flows/translate-recipe';
@@ -78,25 +77,6 @@ export async function handleDetectSpoilage(vegetableName: string, vegetableImage
   }
 }
 
-export async function handleSendExpirationAlerts(ingredients: ExtractIngredientsOutput['ingredients']) {
-  const phoneNumber = process.env.TO_PHONE_NUMBER;
-  if (!phoneNumber) {
-    throw new Error("Phone number is not configured in environment variables.");
-  }
-  if (!ingredients || ingredients.length === 0) {
-    throw new Error("No ingredients to check.");
-  }
-
-  try {
-    // @ts-ignore
-    const result = await sendExpirationAlerts({ ingredients, phoneNumber });
-    return result.message;
-  } catch (error: any) {
-    console.error("Error sending expiration alerts:", error);
-    throw new Error(error.message || 'Failed to send expiration alerts.');
-  }
-}
-
 export async function handleGenerateRecipePlan(recipeName: string) {
     if (!recipeName) {
         throw new Error('Recipe name is required.');
@@ -145,29 +125,27 @@ export async function handleCreateUser(user: { uid: string; email: string | null
     }
     const userRef = doc(db, 'users', user.uid);
     
-    // This data will be used to create or update the document
-    const userData: Partial<UserProfile> = {
-        uid: user.uid,
-        email: user.email || '',
-        displayName: user.displayName || 'Anonymous User',
-        photoURL: user.photoURL || '',
-    };
-    
-    // We'll use setDoc with merge: true.
-    // This creates the doc if it doesn't exist, and updates it if it does.
-    // We also want to set the `createdAt` and `location` fields only on creation.
     const userDoc = await getDoc(userRef);
+
     if (!userDoc.exists()) {
-        // If the document does not exist, create it with initial fields.
+        // Document doesn't exist, create it with initial fields.
         await setDoc(userRef, {
-            ...userData,
+            uid: user.uid,
+            email: user.email || '',
+            displayName: user.displayName || 'Anonymous User',
+            photoURL: user.photoURL || '',
             location: null,
             createdAt: new Date().toISOString(),
         });
     } else {
-        // If the document exists, just merge the basic profile info.
-        // This won't overwrite `location` or `createdAt`.
-        await setDoc(userRef, userData, { merge: true });
+        // Document exists, merge basic profile info to update it.
+        // This won't overwrite `location` or `createdAt` if they already exist.
+        await setDoc(userRef, {
+           uid: user.uid,
+            email: user.email || '',
+            displayName: user.displayName || 'Anonymous User',
+            photoURL: user.photoURL || '',
+        }, { merge: true });
     }
 }
 
