@@ -97,6 +97,7 @@ export default function LoginPage() {
        let description = 'An unexpected error occurred. Please try again.';
        switch (error.code) {
          case 'auth/user-not-found':
+         case 'auth/invalid-email':
            description = 'No account found with this email. Please sign up first.';
            break;
          case 'auth/wrong-password':

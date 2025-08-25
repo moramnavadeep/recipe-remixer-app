@@ -492,6 +492,31 @@ export default function FreshNCookPage() {
   };
   
   const onFindDonations = () => {
+    setCommunityHubState('loading');
+    setCommunityHubOpen(true);
+    
+    if (!navigator.geolocation) {
+        setCommunityHubState('error');
+        toast({ title: "Geolocation not supported", description: "Your browser does not support geolocation.", variant: "destructive" });
+        return;
+    }
+
+    navigator.geolocation.getCurrentPosition(
+        (position) => {
+            // In a real app, you would use position.coords.latitude and position.coords.longitude
+            // to make an API call to Google Places or another service.
+            // For this prototype, we'll just switch to the results view.
+            console.log("User location:", position.coords);
+            setCommunityHubState('results');
+        },
+        (error) => {
+            console.error("Geolocation error:", error);
+            setCommunityHubState('error');
+        }
+    );
+  };
+
+  const onOpenCommunityHub = () => {
     if (!currentUser) {
       toast({
         title: 'Please Login',
@@ -500,15 +525,8 @@ export default function FreshNCookPage() {
       });
       return;
     }
-    if (!userProfile?.location) {
-        toast({
-            title: 'Location Required',
-            description: 'Please set your location in your profile to find nearby centers.',
-            action: <Button onClick={() => router.push('/profile')}>Go to Profile</Button>
-        });
-        return;
-    }
-    setCommunityHubState('results'); // For prototype, go straight to results if location exists
+    // Reset state every time the hub is opened
+    setCommunityHubState('prompt');
     setCommunityHubOpen(true);
   };
 
@@ -614,7 +632,7 @@ export default function FreshNCookPage() {
                     </CardHeader>
                     <CardContent className="p-8 pt-2 flex flex-col items-center justify-center text-center space-y-4 h-[21.5rem]">
                         <p className="text-muted-foreground">Have extra food? Find a local charity, school, or hospital to donate it to.</p>
-                        <Button className="w-full" onClick={onFindDonations}>
+                        <Button className="w-full" onClick={onOpenCommunityHub}>
                             Find Nearby Donation Centers
                         </Button>
                     </CardContent>
@@ -1040,6 +1058,30 @@ export default function FreshNCookPage() {
               </DialogDescription>
             </DialogHeader>
             <div className="py-4">
+              {communityHubState === 'prompt' && (
+                  <div className="text-center space-y-4">
+                      <p className="text-muted-foreground">Please allow us to access your location to find nearby donation centers.</p>
+                      <Button onClick={onFindDonations}>
+                          <LocateFixed className="mr-2 h-4 w-4"/>
+                          Use My Current Location
+                      </Button>
+                  </div>
+              )}
+              {communityHubState === 'loading' && (
+                  <div className="flex flex-col items-center justify-center h-24 gap-4">
+                      <Loader2 className="h-8 w-8 animate-spin text-primary" />
+                      <p className="text-muted-foreground">Finding your location...</p>
+                  </div>
+              )}
+              {communityHubState === 'error' && (
+                  <Alert variant="destructive">
+                      <AlertCircle className="h-4 w-4" />
+                      <AlertTitle>Location Access Denied</AlertTitle>
+                      <AlertDescription>
+                          You have denied access to your location. We can't find nearby centers without it. Please enable location permissions in your browser settings and try again.
+                      </AlertDescription>
+                  </Alert>
+              )}
               {communityHubState === 'results' && (
                 <div className="space-y-4 max-h-[60vh] overflow-y-auto pr-2">
                   {donationLocations.map((location, index) => (
@@ -1065,5 +1107,3 @@ export default function FreshNCookPage() {
     </TooltipProvider>
   );
 }
-
-    
