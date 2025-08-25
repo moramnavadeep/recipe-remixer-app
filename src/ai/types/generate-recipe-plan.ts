@@ -1,3 +1,4 @@
+
 /**
  * @fileOverview Types for the generate recipe plan flow.
  * 
@@ -15,7 +16,7 @@ export const GenerateRecipePlanInputSchema = z.object({
 });
 export type GenerateRecipePlanInput = z.infer<typeof GenerateRecipePlanInputSchema>;
 
-const PlanStepSchema = z.object({
+export const PlanStepSchema = z.object({
     stepTitle: z.string().describe('A short, clear title for the cooking step (e.g., "Prepare the Vegetables").'),
     instructions: z.string().describe('Detailed instructions for this step.'),
 });

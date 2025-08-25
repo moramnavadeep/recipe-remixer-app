@@ -3,7 +3,7 @@
 
 import React, { useState, useTransition, ChangeEvent, useRef, useEffect } from 'react';
 import Image from 'next/image';
-import { handleExtractIngredients, handleSuggestRecipes, handleGenerateImage, handleDetectSpoilage, handleGenerateRecipePlan, handleGenerateRecipeAudio, handleTranslateRecipe, handleGetUserProfile, handleGeneratePlanAudio } from '@/app/actions';
+import { handleExtractIngredients, handleSuggestRecipes, handleGenerateImage, handleDetectSpoilage, handleGenerateRecipePlan, handleGenerateRecipeAudio, handleTranslateRecipe, handleGetUserProfile, handleGeneratePlanAudio, handleTranslateRecipePlan } from '@/app/actions';
 import { useToast } from '@/hooks/use-toast';
 import { Leaf, Upload, ChefHat, X, Loader2, Plus, Sparkles, AlertCircle, RotateCcw, Clock, Microscope, Star, Heart, Bot, ClipboardCheck, Video, Camera, ArrowLeft, Trash2, Info, History, Languages, Mic, Film, Translate, User, HeartHandshake, MapPin, School, Hospital, HandHeart, LocateFixed, Check } from 'lucide-react';
 import { format, parseISO } from 'date-fns';
@@ -487,49 +487,15 @@ export default function FreshNCookPage() {
     });
   };
   
-    const handlePlanLanguageChange = async (lang: string) => {
+  const handlePlanLanguageChange = (lang: string) => {
     setPlanLanguage(lang);
     setPlanAudioUrl(null);
     if (!recipePlan) return;
 
     startPlanTranslationTransition(async () => {
         try {
-            // Translate description
-            const { translatedRecipe: translatedDescription } = await handleTranslateRecipe({
-                name: 'Description',
-                ingredients: [],
-                instructions: recipePlan.description
-            }, lang);
-            
-            // Translate ingredients
-            const { translatedRecipe: translatedIngredients } = await handleTranslateRecipe({
-                name: 'Ingredients',
-                ingredients: recipePlan.ingredients,
-                instructions: ''
-            }, lang);
-
-            // Translate steps
-            const translatedSteps = await Promise.all(recipePlan.steps.map(async (step) => {
-                const { translatedRecipe: translatedStep } = await handleTranslateRecipe({
-                    name: step.stepTitle,
-                    ingredients: [],
-                    instructions: step.instructions
-                }, lang);
-                return {
-                    stepTitle: translatedStep.name,
-                    instructions: translatedStep.instructions,
-                };
-            }));
-
-            const { translatedRecipe: translatedRecipeName } = await handleTranslateRecipe({ name: recipePlan.recipeName, ingredients: [], instructions: '' }, lang);
-
-            setTranslatedPlan({
-                recipeName: translatedRecipeName.name,
-                description: translatedDescription.instructions,
-                ingredients: translatedIngredients.ingredients,
-                steps: translatedSteps,
-            });
-
+            const result = await handleTranslateRecipePlan(recipePlan, lang);
+            setTranslatedPlan(result);
         } catch (e: any) {
             toast({
                 variant: 'destructive',

@@ -8,6 +8,7 @@ import { detectSpoiledVegetable } from '@/ai/flows/detect-spoiled-vegetable';
 import { generateRecipePlan } from '@/ai/flows/generate-recipe-plan';
 import { generateRecipeAudio } from '@/ai/flows/generate-recipe-audio';
 import { translateRecipe } from '@/ai/flows/translate-recipe';
+import { translateRecipePlan } from '@/ai/flows/translate-recipe-plan';
 
 import type { ExtractIngredientsOutput } from '@/ai/types/extract-ingredients-from-receipt';
 import type { SuggestRecipesInput, SuggestRecipesOutput, Recipe } from '@/ai/types/suggest-recipes-from-ingredients';
@@ -16,6 +17,7 @@ import type { DetectSpoiledVegetableInput } from '@/ai/types/detect-spoiled-vege
 import type { GenerateRecipePlanInput, GenerateRecipePlanOutput } from '@/ai/types/generate-recipe-plan';
 import type { GenerateRecipeAudioInput } from '@/ai/types/generate-recipe-audio';
 import type { TranslateRecipeInput, TranslateRecipeOutput } from '@/ai/types/translate-recipe';
+import type { TranslateRecipePlanInput, TranslateRecipePlanOutput } from '@/ai/types/translate-recipe-plan';
 import type { UserProfile } from '@/types/user';
 
 import { db } from '@/lib/firebase';
@@ -143,6 +145,20 @@ export async function handleTranslateRecipe(recipe: Omit<Recipe, 'imageUrl'>, ta
     }
 }
 
+export async function handleTranslateRecipePlan(recipePlan: GenerateRecipePlanOutput, targetLanguage: string): Promise<TranslateRecipePlanOutput> {
+    if (!recipePlan || !targetLanguage) {
+        throw new Error('Recipe plan and target language are required.');
+    }
+    const input: TranslateRecipePlanInput = { recipePlan, targetLanguage };
+    try {
+        const output = await translateRecipePlan(input);
+        return output.translatedRecipePlan;
+    } catch (error) {
+        console.error('Error translating recipe plan:', error);
+        throw new Error('Failed to translate recipe plan. Please try again.');
+    }
+}
+
 export async function handleCreateUser(user: { uid: string; email: string | null; displayName: string | null; photoURL: string | null; }) {
     if (!user || !user.uid) {
         throw new Error("Invalid user data provided.");
@@ -188,4 +204,3 @@ export async function handleGetUserProfile(uid: string): Promise<UserProfile | n
         return null;
     }
 }
-

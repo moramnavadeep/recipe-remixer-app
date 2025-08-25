@@ -11,3 +11,5 @@ import '@/ai/flows/detect-spoiled-vegetable.ts';
 import '@/ai/flows/generate-recipe-plan.ts';
 import '@/ai/flows/generate-recipe-audio.ts';
 import '@/ai/flows/translate-recipe.ts';
+import '@/ai/flows/translate-recipe-plan.ts';
+
