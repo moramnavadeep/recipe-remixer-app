@@ -13,7 +13,7 @@ import type { ExtractIngredientsOutput } from '@/ai/types/extract-ingredients-fr
 import type { SuggestRecipesInput, SuggestRecipesOutput, Recipe } from '@/ai/types/suggest-recipes-from-ingredients';
 import type { GenerateRecipeImageInput } from '@/ai/types/generate-recipe-image';
 import type { DetectSpoiledVegetableInput } from '@/ai/types/detect-spoiled-vegetable';
-import type { GenerateRecipePlanInput } from '@/ai/types/generate-recipe-plan';
+import type { GenerateRecipePlanInput, GenerateRecipePlanOutput } from '@/ai/types/generate-recipe-plan';
 import type { GenerateRecipeAudioInput } from '@/ai/types/generate-recipe-audio';
 import type { TranslateRecipeInput, TranslateRecipeOutput } from '@/ai/types/translate-recipe';
 import type { UserProfile } from '@/types/user';
@@ -105,6 +105,30 @@ export async function handleGenerateRecipeAudio(text: string, language: string) 
     }
 }
 
+export async function handleGeneratePlanAudio(plan: GenerateRecipePlanOutput, language: string) {
+    if (!plan || !language) {
+        throw new Error('A recipe plan and language are required to generate audio.');
+    }
+
+    // Combine the plan into a single string for TTS
+    const planText = [
+        plan.recipeName,
+        plan.description,
+        'Ingredients.', ...plan.ingredients,
+        'Cooking Steps.', ...plan.steps.map((step, index) => `${index + 1}. ${step.stepTitle}. ${step.instructions}`)
+    ].join('\n\n');
+
+    const input: GenerateRecipeAudioInput = { text: planText, language };
+    try {
+        const output = await generateRecipeAudio(input);
+        return output;
+    } catch (error) {
+        console.error('Error generating recipe plan audio:', error);
+        throw new Error('Failed to generate recipe audio for the plan. Please try again.');
+    }
+}
+
+
 export async function handleTranslateRecipe(recipe: Omit<Recipe, 'imageUrl'>, targetLanguage: string): Promise<TranslateRecipeOutput> {
     if (!recipe || !targetLanguage) {
         throw new Error('Recipe content and target language are required.');
@@ -164,3 +188,4 @@ export async function handleGetUserProfile(uid: string): Promise<UserProfile | n
         return null;
     }
 }
+

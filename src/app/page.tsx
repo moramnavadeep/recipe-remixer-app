@@ -3,9 +3,9 @@
 
 import React, { useState, useTransition, ChangeEvent, useRef, useEffect } from 'react';
 import Image from 'next/image';
-import { handleExtractIngredients, handleSuggestRecipes, handleGenerateImage, handleDetectSpoilage, handleGenerateRecipePlan, handleGenerateRecipeAudio, handleTranslateRecipe, handleGetUserProfile } from '@/app/actions';
+import { handleExtractIngredients, handleSuggestRecipes, handleGenerateImage, handleDetectSpoilage, handleGenerateRecipePlan, handleGenerateRecipeAudio, handleTranslateRecipe, handleGetUserProfile, handleGeneratePlanAudio } from '@/app/actions';
 import { useToast } from '@/hooks/use-toast';
-import { Leaf, Upload, ChefHat, X, Loader2, Plus, Sparkles, AlertCircle, RotateCcw, Clock, Microscope, Star, Heart, Bot, ClipboardCheck, Video, Camera, ArrowLeft, Trash2, Info, History, Languages, Mic, Film, Translate, User, HeartHandshake, MapPin, School, Hospital, HandHeart, LocateFixed } from 'lucide-react';
+import { Leaf, Upload, ChefHat, X, Loader2, Plus, Sparkles, AlertCircle, RotateCcw, Clock, Microscope, Star, Heart, Bot, ClipboardCheck, Video, Camera, ArrowLeft, Trash2, Info, History, Languages, Mic, Film, Translate, User, HeartHandshake, MapPin, School, Hospital, HandHeart, LocateFixed, Check } from 'lucide-react';
 import { format, parseISO } from 'date-fns';
 import { useRouter } from 'next/navigation';
 import { getAuth, onAuthStateChanged, type User as FirebaseUser } from 'firebase/auth';
@@ -90,9 +90,14 @@ export default function FreshNCookPage() {
 
   const [plannerInput, setPlannerInput] = useState('');
   const [recipePlan, setRecipePlan] = useState<GenerateRecipePlanOutput | null>(null);
+  const [translatedPlan, setTranslatedPlan] = useState<GenerateRecipePlanOutput | null>(null);
+
   
   const [recipeLanguage, setRecipeLanguage] = useState('en');
   const [recipeAudioUrl, setRecipeAudioUrl] = useState<string | null>(null);
+  const [planLanguage, setPlanLanguage] = useState('en');
+  const [planAudioUrl, setPlanAudioUrl] = useState<string | null>(null);
+
 
   const [isExtracting, startExtractTransition] = useTransition();
   const [isSuggesting, startSuggestTransition] = useTransition();
@@ -100,6 +105,9 @@ export default function FreshNCookPage() {
   const [isPlanning, startPlanTransition] = useTransition();
   const [isGeneratingAudio, startAudioGenerationTransition] = useTransition();
   const [isTranslating, startTranslationTransition] = useTransition();
+  const [isGeneratingPlanAudio, startPlanAudioGenerationTransition] = useTransition();
+  const [isTranslatingPlan, startPlanTranslationTransition] = useTransition();
+
   const isLoading = isExtracting || isSuggesting || isPlanning;
 
   const { toast } = useToast();
@@ -297,6 +305,9 @@ export default function FreshNCookPage() {
         try {
             const result = await handleGenerateRecipePlan(plannerInput);
             setRecipePlan(result);
+            setTranslatedPlan(null);
+            setPlanLanguage('en');
+            setPlanAudioUrl(null);
         } catch (e: any) {
             setError(e.message || 'An unknown error occurred during plan generation.');
         }
@@ -341,6 +352,9 @@ export default function FreshNCookPage() {
     if (recipePlan) {
       setRecipePlan(null);
       setAppMode('suggestions');
+      setTranslatedPlan(null);
+      setPlanAudioUrl(null);
+      setPlanLanguage('en');
       return;
     }
     if (recipes.length > 0) {
@@ -473,6 +487,80 @@ export default function FreshNCookPage() {
     });
   };
   
+    const handlePlanLanguageChange = async (lang: string) => {
+    setPlanLanguage(lang);
+    setPlanAudioUrl(null);
+    if (!recipePlan) return;
+
+    startPlanTranslationTransition(async () => {
+        try {
+            // Translate description
+            const { translatedRecipe: translatedDescription } = await handleTranslateRecipe({
+                name: 'Description',
+                ingredients: [],
+                instructions: recipePlan.description
+            }, lang);
+            
+            // Translate ingredients
+            const { translatedRecipe: translatedIngredients } = await handleTranslateRecipe({
+                name: 'Ingredients',
+                ingredients: recipePlan.ingredients,
+                instructions: ''
+            }, lang);
+
+            // Translate steps
+            const translatedSteps = await Promise.all(recipePlan.steps.map(async (step) => {
+                const { translatedRecipe: translatedStep } = await handleTranslateRecipe({
+                    name: step.stepTitle,
+                    ingredients: [],
+                    instructions: step.instructions
+                }, lang);
+                return {
+                    stepTitle: translatedStep.name,
+                    instructions: translatedStep.instructions,
+                };
+            }));
+
+            const { translatedRecipe: translatedRecipeName } = await handleTranslateRecipe({ name: recipePlan.recipeName, ingredients: [], instructions: '' }, lang);
+
+            setTranslatedPlan({
+                recipeName: translatedRecipeName.name,
+                description: translatedDescription.instructions,
+                ingredients: translatedIngredients.ingredients,
+                steps: translatedSteps,
+            });
+
+        } catch (e: any) {
+            toast({
+                variant: 'destructive',
+                title: 'Translation Failed',
+                description: e.message || 'An unknown error occurred.',
+            });
+            setTranslatedPlan(null);
+        }
+    });
+  };
+
+  const onGeneratePlanAudio = () => {
+    const planToUse = translatedPlan || recipePlan;
+    const langToUse = planLanguage;
+    if (!planToUse) return;
+
+    startPlanAudioGenerationTransition(async () => {
+        try {
+            const result = await handleGeneratePlanAudio(planToUse, langToUse);
+            setPlanAudioUrl(result.audioUrl);
+        } catch (e: any) {
+            toast({
+                variant: 'destructive',
+                title: 'Audio Generation Failed',
+                description: e.message || 'An unexpected response was received from the server.',
+            });
+        }
+    });
+  };
+
+
   const onFindDonations = () => {
     setCommunityHubState('loading');
     
@@ -769,24 +857,59 @@ export default function FreshNCookPage() {
               <Card className="shadow-lg">
                   <CardHeader>
                       <CardTitle className="font-headline text-3xl flex items-center gap-3">
-                          <ClipboardCheck className="h-8 w-8 text-primary" />
-                          {recipePlan.recipeName}
+                          <Check className="h-8 w-8 text-primary bg-primary/10 rounded-full p-1.5" />
+                          {translatedPlan ? translatedPlan.recipeName : recipePlan.recipeName}
                       </CardTitle>
                   </CardHeader>
                   <CardContent className="space-y-6">
-                      <p className="text-lg text-muted-foreground italic">{recipePlan.description}</p>
+                      <p className="text-lg text-muted-foreground italic">{translatedPlan ? translatedPlan.description : recipePlan.description}</p>
                       
+                       <div className="my-4 p-4 bg-secondary rounded-lg">
+                          <h3 className="font-bold text-lg mb-4">Media Hub</h3>
+                          <div className="flex flex-col sm:flex-row gap-4">
+                              <div className="flex-1 space-y-2">
+                                 <div className="flex items-center gap-2">
+                                      <Select onValueChange={handlePlanLanguageChange} value={planLanguage}>
+                                          <SelectTrigger className="w-full">
+                                              <SelectValue placeholder="Select Language" />
+                                          </SelectTrigger>
+                                          <SelectContent>
+                                              <SelectItem value="en">English</SelectItem>
+                                              <SelectItem value="es">Spanish</SelectItem>
+                                              <SelectItem value="fr">French</SelectItem>
+                                              <SelectItem value="de">German</SelectItem>
+                                              <SelectItem value="it">Italian</SelectItem>
+                                              <SelectItem value="hi">Hindi</SelectItem>
+                                              <SelectItem value="bn">Bengali</SelectItem>
+                                              <SelectItem value="ta">Tamil</SelectItem>
+                                              <SelectItem value="te">Telugu</SelectItem>
+                                          </SelectContent>
+                                      </Select>
+                                      <Button onClick={onGeneratePlanAudio} disabled={isGeneratingPlanAudio || isTranslatingPlan}>
+                                          {isTranslatingPlan ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : isGeneratingPlanAudio ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Mic className="mr-2 h-4 w-4" />}
+                                          Listen
+                                      </Button>
+                                 </div>
+                                 {planAudioUrl && (
+                                      <audio controls src={planAudioUrl} className="w-full">
+                                          Your browser does not support the audio element.
+                                      </audio>
+                                 )}
+                              </div>
+                          </div>
+                      </div>
+
                       <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
                           <div className="md:col-span-1">
                               <h3 className="font-bold text-xl mb-3 border-b pb-2">Ingredients</h3>
                               <ul className="list-disc list-inside space-y-1">
-                                  {recipePlan.ingredients.map((ing, i) => <li key={i}>{ing}</li>)}
+                                  {(translatedPlan ? translatedPlan.ingredients : recipePlan.ingredients).map((ing, i) => <li key={i}>{ing}</li>)}
                               </ul>
                           </div>
                           <div className="md:col-span-2">
                                <h3 className="font-bold text-xl mb-3 border-b pb-2">Cooking Steps</h3>
                                <div className="space-y-4">
-                                  {recipePlan.steps.map((step, i) => (
+                                  {(translatedPlan ? translatedPlan.steps : recipePlan.steps).map((step, i) => (
                                       <div key={i}>
                                           <h4 className="font-bold text-lg">{i + 1}. {step.stepTitle}</h4>
                                           <p className="pl-4 text-muted-foreground">{step.instructions}</p>
@@ -1067,3 +1190,4 @@ export default function FreshNCookPage() {
     </TooltipProvider>
   );
 }
+
