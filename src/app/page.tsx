@@ -51,11 +51,12 @@ const RecipeCard = ({ recipe, onSelect, onToggleFavorite, isFavorited }: { recip
 );
 
 const donationLocations = [
-  { name: 'The Akshaya Patra Foundation', address: 'Vasanthapura, Bengaluru, Karnataka', phone: '+91 80 3014 3400', type: 'charity' },
-  { name: 'Goonj - Head Office', address: 'Sarita Vihar, New Delhi, Delhi', phone: '+91 11 4140 1216', type: 'charity' },
-  { name: 'Roti Bank by Dabbawala', address: 'Lower Parel, Mumbai, Maharashtra', phone: '+91 98672 21310', type: 'charity' },
-  { name: 'Annapoorna Food Bank', address: 'Banjara Hills, Hyderabad, Telangana', phone: '+91 40 2335 5555', type: 'charity' },
+  { name: 'Christian Medical College', address: 'Ida Scudder Road, Vellore, Tamil Nadu', phone: '+91 416 228 1000', type: 'hospital' },
+  { name: 'Akshaya Trust', address: 'Gandhi Nagar, Vellore, Tamil Nadu', phone: '+91 416 224 4040', type: 'charity' },
+  { name: 'Voorhees College', address: 'Anna Salai, Vellore, Tamil Nadu', phone: '+91 416 222 0305', type: 'school' },
+  { name: 'Sri Narayani Peedam (Golden Temple)', address: 'Thirumalaikodi, Vellore, Tamil Nadu', phone: '+91 416 220 6600', type: 'charity' },
 ];
+
 
 const LocationIcon = ({ type }: { type: string }) => {
   switch (type) {
@@ -498,14 +499,6 @@ export default function FreshNCookPage() {
   };
 
   const onOpenCommunityHub = () => {
-    if (!currentUser) {
-      toast({
-        title: 'Please Login',
-        description: 'You must be logged in to find donation centers.',
-        action: <Button onClick={() => router.push('/login')}>Login</Button>
-      });
-      return;
-    }
     // Reset state every time the hub is opened
     setCommunityHubState('prompt');
     setCommunityHubOpen(true);
@@ -563,10 +556,6 @@ export default function FreshNCookPage() {
                       </Button>
                     </div>
                   )}
-                  <Button onClick={() => router.push(currentUser ? '/profile' : '/login')} variant="outline">
-                    <User className="mr-2 h-4 w-4" />
-                    {currentUser ? 'Profile' : 'Login'}
-                  </Button>
               </div>
             </div>
           </div>

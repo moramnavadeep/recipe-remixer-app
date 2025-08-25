@@ -1,5 +1,7 @@
 {
   "projects": {
-    "default": "recipe-remixer-kdvyi"
-  }
+    "default": "monospace-15"
+  },
+  "targets": {},
+  "etags": {}
 }
