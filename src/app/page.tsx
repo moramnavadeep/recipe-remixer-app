@@ -384,29 +384,42 @@ export default function FreshNCookPage() {
     return name.split(' ').slice(0, 2).join(' ').toLowerCase();
   }
 
-  // This function simulates running our custom-trained CNN model in the browser.
+  /**
+   * SIMULATION of running a custom-trained CNN model in the browser.
+   * In a production app, this function would load a pre-trained model (e.g., from TensorFlow.js)
+   * and perform the inference. The logic here simulates that process.
+   * @param imageUri - The image of the vegetable as a data URI.
+   * @param vegetableName - The name of the vegetable being checked.
+   * @returns A promise that resolves to a `SpoilageResult`.
+   */
   const runSpoilageModel = async (imageUri: string, vegetableName: string): Promise<SpoilageResult> => {
     console.log(`[Spoilage Model] Simulating inference for: ${vegetableName}`);
-    console.log('[Spoilage Model] Step 1: Pre-processing image (resizing to 224x224, normalizing)...');
+    console.log('[Spoilage Model] Step 1: Simulating model loading (e.g., await tf.loadLayersModel(...))');
+    
+    // ===================================================================================
+    // == REAL-WORLD IMPLEMENTATION HOOK ==
+    // ===================================================================================
+    // 1. Load your custom-trained TensorFlow.js model here.
+    //    const model = await tf.loadLayersModel('https://path/to/your/model.json');
+    //
+    // 2. Pre-process the image from the `imageUri` into a tensor.
+    //    const imageElement = document.createElement('img');
+    //    imageElement.src = imageUri;
+    //    await imageElement.onload;
+    //    const tensor = tf.browser.fromPixels(imageElement).resizeBilinear([224, 224]).toFloat().div(255.0).expandDims();
+    //
+    // 3. Run inference.
+    //    const prediction = model.predict(tensor) as tf.Tensor;
+    //    const probabilities = await prediction.data(); // e.g., [0.95, 0.05] for [fresh, spoiled]
+    // ===================================================================================
 
-    // In a real app, this is where you would use a library like TensorFlow.js:
-    // const model = await tf.loadLayersModel('path/to/your/model.json');
-    // const image = document.createElement('img');
-    // image.src = imageUri;
-    // await image.onload;
-    // const tensor = tf.browser.fromPixels(image).resizeBilinear([224, 224]).toFloat().div(tf.scalar(255)).expandDims();
-    // const prediction = model.predict(tensor) as tf.Tensor;
-    // const probabilities = await prediction.data();
+    console.log('[Spoilage Model] Step 2: Simulating model inference (model.predict)...');
     
-    console.log('[Spoilage Model] Step 2: Running model inference...');
-    
-    // We simulate this process with a delay.
     return new Promise(resolve => {
       setTimeout(() => {
         console.log('[Spoilage Model] Step 3: Got prediction from simulated model.');
 
-        // Mock logic: randomly decide if it's spoiled.
-        // In a real model, you'd get probabilities from the model's output layer.
+        // Mock logic: In a real model, you'd get this from `probabilities` array.
         const isSpoiled = Math.random() > 0.5;
         const confidence = Math.random() * 0.4 + 0.6; // Confidence between 60% and 100%
 
@@ -417,6 +430,7 @@ export default function FreshNCookPage() {
         } else {
           reason = "The item appears to have a firm texture, uniform color, and no visible blemishes.";
         }
+        
         console.log(`[Spoilage Model] Result: ${isSpoiled ? 'Spoiled' : 'Fresh'}, Confidence: ${confidence.toFixed(2)}`);
         
         resolve({ isSpoiled, reason, confidence });

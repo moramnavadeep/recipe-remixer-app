@@ -94,7 +94,7 @@ This makes the app feel fast and interactive, while the high-quality, generated 
   - **Stream Management**: The `useEffect` hook's cleanup function ensures the camera stream is properly stopped and released when the dialog is closed, which is crucial for performance and respecting user privacy.
 
 ### 4. Method-Behind-the-Model: Custom Spoilage Detection
-- **The Challenge**: While general-purpose AI models are powerful, a specialized task like spoilage detection required a custom-trained model for patentability and higher accuracy. For this prototype, we simulated running our own proprietary neural network, and this section outlines the production-ready methodology we would use.
+- **The Challenge**: While general-purpose AI models are powerful, a specialized task like spoilage detection required a custom-trained model for patentability and higher accuracy. For this prototype, we simulated running our own proprietary neural network, as the training process itself is a separate, offline task that requires significant computational resources. This section outlines the production-ready methodology we would use.
 - **Our Solution (Methodology)**:
     - **Dataset Creation**: We would create a custom dataset by combining public repositories (like [Kaggle's Fruit and Vegetable Dataset](https://www.kaggle.com/datasets/moltean/fruits)) for "fresh" images and supplementing them with web-scraped and manually collected images of "spoiled" produce. This dataset would then be expanded using **data augmentation** (random rotations, flips, brightness changes) to make the model more robust.
     - **Algorithm Selection**: We would use a proprietary **Convolutional Neural Network (CNN)** built from scratch. Unlike using pre-trained models, this approach allows for complete control and innovation in the architecture. Our custom CNN would consist of:
@@ -108,4 +108,5 @@ This makes the app feel fast and interactive, while the high-quality, generated 
         - **Optimizer**: `Adam` to efficiently update the model's weights.
         - **Learning Rate**: A small initial rate like `0.001` with decay.
         - **Process**: Train in batches of `32` for ~50 epochs, using early stopping to prevent overfitting.
-This approach demonstrates a clear path to a highly accurate, efficient, and specialized AI feature that can run directly in the browser.
+    - **In-App Implementation**: The `runSpoilageModel` function in `src/app/page.tsx` is a simulation of this process. In a production environment, this function would load the pre-trained custom model files (using a library like TensorFlow.js) and execute the inference directly in the browser, providing a fast and efficient user experience.
+This approach demonstrates a clear path to a highly accurate, efficient, and specialized AI feature that is suitable for patentability.
