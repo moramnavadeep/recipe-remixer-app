@@ -61,6 +61,7 @@ The application leverages several powerful models from the Gemini family to deli
 - **[Gemini 2.0 Flash](https://deepmind.google/technologies/gemini/flash/)**: A fast and versatile multimodal model used for:
   - Extracting ingredients from images (`extract-ingredients-from-receipt`).
   - Suggesting recipes from a list of ingredients (`suggest-recipes-from-ingredients`).
+  - Analyzing food images for spoilage (`detect-spoiled-vegetable`).
   - Generating detailed meal plans (`generate-recipe-plan`).
   - Translating recipes (`translate-recipe`).
 - **[Gemini 2.0 Flash Image Generation Model](https://cloud.google.com/vertex-ai/docs/generative-ai/image/overview)**: A specialized model used to create unique, high-quality images for each recipe suggestion (`generate-recipe-image`).

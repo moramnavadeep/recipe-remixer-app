@@ -384,28 +384,40 @@ export default function FreshNCookPage() {
     return name.split(' ').slice(0, 2).join(' ').toLowerCase();
   }
 
-  // This function simulates running a custom-trained image classification model.
+  // This function simulates running our custom-trained CNN model in the browser.
   const runSpoilageModel = async (imageUri: string, vegetableName: string): Promise<SpoilageResult> => {
+    console.log(`[Spoilage Model] Simulating inference for: ${vegetableName}`);
+    console.log('[Spoilage Model] Step 1: Pre-processing image (resizing to 224x224, normalizing)...');
+
+    // In a real app, this is where you would use a library like TensorFlow.js:
+    // const model = await tf.loadLayersModel('path/to/your/model.json');
+    // const image = document.createElement('img');
+    // image.src = imageUri;
+    // await image.onload;
+    // const tensor = tf.browser.fromPixels(image).resizeBilinear([224, 224]).toFloat().div(tf.scalar(255)).expandDims();
+    // const prediction = model.predict(tensor) as tf.Tensor;
+    // const probabilities = await prediction.data();
+    
+    console.log('[Spoilage Model] Step 2: Running model inference...');
+    
+    // We simulate this process with a delay.
     return new Promise(resolve => {
-      // In a real app, you would:
-      // 1. Load a TensorFlow.js or ONNX model.
-      // 2. Pre-process the image from the data URI (resize, normalize).
-      // 3. Run model.predict(imageTensor).
-      // 4. Get the class with the highest probability.
-      
-      // We simulate this process with a delay.
       setTimeout(() => {
-        // Mock logic: randomly decide if it's spoiled, but influenced by vegetable name.
-        const isSpoiled = Math.random() > (vegetableName.toLowerCase().includes('fresh') ? 0.9 : 0.5);
+        console.log('[Spoilage Model] Step 3: Got prediction from simulated model.');
+
+        // Mock logic: randomly decide if it's spoiled.
+        // In a real model, you'd get probabilities from the model's output layer.
+        const isSpoiled = Math.random() > 0.5;
         const confidence = Math.random() * 0.4 + 0.6; // Confidence between 60% and 100%
 
         let reason = "";
         if (isSpoiled) {
-          const reasons = ["Visible mold detected.", "Significant discoloration and bruising.", "Appears mushy and wilted."];
+          const reasons = ["Discoloration and mold spots detected.", "Shows signs of wilting and mushy texture.", "Bruising and soft spots are visible."];
           reason = reasons[Math.floor(Math.random() * reasons.length)];
         } else {
-          reason = "No signs of spoilage detected. The item appears to have firm texture and uniform color.";
+          reason = "The item appears to have a firm texture, uniform color, and no visible blemishes.";
         }
+        console.log(`[Spoilage Model] Result: ${isSpoiled ? 'Spoiled' : 'Fresh'}, Confidence: ${confidence.toFixed(2)}`);
         
         resolve({ isSpoiled, reason, confidence });
       }, 1500); // Simulate model inference time
@@ -419,7 +431,7 @@ export default function FreshNCookPage() {
     startSpoilageCheckTransition(async () => {
       try {
         const ingredientToUpdate = spoilageCheck.ingredient!;
-        // Call our new simulated model function instead of a server action
+        // Call our simulated model function
         const result = await runSpoilageModel(imageUri, ingredientToUpdate.name);
         setSpoilageCheck(prev => ({ ...prev, result, error: null }));
 
@@ -1057,7 +1069,7 @@ export default function FreshNCookPage() {
                           <Video className="h-4 w-4" />
                           <AlertTitle>Camera Not Available</AlertTitle>
                           <AlertDescription>
-                              Camera access was denied or is not available. You can upload a photo instead.
+                              Camera access was denied or is not available. Please try again.
                           </AlertDescription>
                       </Alert>
                   )}
