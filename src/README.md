@@ -93,10 +93,15 @@ This makes the app feel fast and interactive, while the high-quality, generated 
   - **Stream Management**: The `useEffect` hook's cleanup function ensures the camera stream is properly stopped and released when the dialog is closed, which is crucial for performance and respecting user privacy.
 
 ### 4. Method-Behind-the-Model: Custom Spoilage Detection
-- **The Challenge**: While general-purpose AI models are powerful, a specialized task like spoilage detection benefits from a custom-trained model. For this prototype, we simulated running a custom neural network, and this section outlines the production-ready methodology we would use.
+- **The Challenge**: While general-purpose AI models are powerful, a specialized task like spoilage detection required a custom-trained model for patentability and higher accuracy. For this prototype, we simulated running our own proprietary neural network, and this section outlines the production-ready methodology we would use.
 - **Our Solution (Methodology)**:
     - **Dataset Creation**: We would create a custom dataset by combining public repositories (like [Kaggle's Fruit and Vegetable Dataset](https://www.kaggle.com/datasets/moltean/fruits)) for "fresh" images and supplementing them with web-scraped and manually collected images of "spoiled" produce. This dataset would then be expanded using **data augmentation** (random rotations, flips, brightness changes) to make the model more robust.
-    - **Algorithm Selection**: We would use a **Convolutional Neural Network (CNN)**, the industry standard for image classification. Specifically, we'd employ **Transfer Learning** on a **MobileNetV2** architecture. MobileNetV2 is a powerful model optimized for speed and efficiency on mobile and web devices.
+    - **Algorithm Selection**: We would use a proprietary **Convolutional Neural Network (CNN)** built from scratch. Unlike using pre-trained models, this approach allows for complete control and innovation in the architecture. Our custom CNN would consist of:
+        - **Multiple Convolutional Layers**: A sequence of `Conv2D` layers (e.g., three layers with 32, 64, and 128 filters respectively) using a `3x3` kernel size and `ReLU` activation. These layers are responsible for learning hierarchical features from the image, like edges, textures, and eventually, more complex patterns like mold or discoloration.
+        - **Max-Pooling Layers**: A `MaxPooling2D` layer would follow each convolutional layer to reduce the spatial dimensions of the feature maps. This makes the model more efficient and helps it focus on the most important features.
+        - **Dropout Layers**: To prevent overfitting, `Dropout` layers would be added, randomly setting a fraction of input units to 0 during training.
+        - **Flatten Layer**: To transition from the 2D feature maps to a 1D vector for classification.
+        - **Dense Layers**: A final set of fully connected (`Dense`) layers, with a `Softmax` activation function in the last layer to output the final probability for the "fresh" and "spoiled" classes.
     - **Training Parameters**:
         - **Loss Function**: `CategoricalCrossentropy` to measure classification error.
         - **Optimizer**: `Adam` to efficiently update the model's weights.

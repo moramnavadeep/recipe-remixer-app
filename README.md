@@ -1,4 +1,3 @@
-
 # Recipe Remixer
 
 Recipe Remixer is a smart kitchen assistant that transforms photos of your pantry items or grocery receipts into delicious, customized meal ideas. It helps you reduce food waste, discover new recipes, and even find local places to donate surplus food.
