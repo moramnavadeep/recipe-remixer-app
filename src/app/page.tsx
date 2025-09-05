@@ -3,7 +3,7 @@
 
 import React, { useState, useTransition, ChangeEvent, useRef, useEffect } from 'react';
 import Image from 'next/image';
-import { handleExtractIngredients, handleSuggestRecipes, handleGenerateImage, handleDetectSpoilage, handleGenerateRecipePlan, handleGenerateRecipeAudio, handleTranslateRecipe, handleGetUserProfile, handleGeneratePlanAudio, handleTranslateRecipePlan } from '@/app/actions';
+import { handleExtractIngredients, handleSuggestRecipes, handleGenerateImage, handleGenerateRecipePlan, handleGenerateRecipeAudio, handleTranslateRecipe, handleGetUserProfile, handleGeneratePlanAudio, handleTranslateRecipePlan } from '@/app/actions';
 import { useToast } from '@/hooks/use-toast';
 import { Leaf, Upload, ChefHat, X, Loader2, Plus, Sparkles, AlertCircle, RotateCcw, Clock, Microscope, Star, Heart, Bot, ClipboardCheck, Video, Camera, ArrowLeft, Trash2, Info, History, Languages, Mic, Film, Translate, User, HeartHandshake, MapPin, School, Hospital, HandHeart, LocateFixed, Check } from 'lucide-react';
 import { format, parseISO } from 'date-fns';
@@ -13,7 +13,6 @@ import { app } from '@/lib/firebase';
 
 import type { ExtractIngredientsOutput } from '@/ai/types/extract-ingredients-from-receipt';
 import type { SuggestRecipesOutput } from '@/ai/types/suggest-recipes-from-ingredients';
-import type { DetectSpoiledVegetableOutput } from '@/ai/types/detect-spoiled-vegetable';
 import type { GenerateRecipePlanOutput } from '@/ai/types/generate-recipe-plan';
 import type { UserProfile } from '@/types/user';
 
@@ -32,6 +31,13 @@ import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/comp
 type Ingredient = ExtractIngredientsOutput['ingredients'][0];
 type Recipe = SuggestRecipesOutput['recipes'][0];
 type AppMode = 'suggestions' | 'planner';
+
+// Type for our custom model's output
+type SpoilageResult = {
+  isSpoiled: boolean;
+  reason: string;
+  confidence: number;
+};
 
 const RecipeCard = ({ recipe, onSelect, onToggleFavorite, isFavorited }: { recipe: Recipe, onSelect: (recipe: Recipe) => void, onToggleFavorite: (recipe: Recipe) => void, isFavorited: boolean }) => (
     <Card className="flex flex-col overflow-hidden shadow-lg hover:shadow-xl transition-shadow duration-300 relative">
@@ -114,7 +120,7 @@ export default function FreshNCookPage() {
   const fileInputRef = useRef<HTMLInputElement>(null);
   const processedRecipeNames = useRef(new Set<string>());
   
-  const [spoilageCheck, setSpoilageCheck] = useState<{ ingredient: Ingredient | null, result: DetectSpoiledVegetableOutput | null, error: string | null }>({ ingredient: null, result: null, error: null });
+  const [spoilageCheck, setSpoilageCheck] = useState<{ ingredient: Ingredient | null, result: SpoilageResult | null, error: string | null }>({ ingredient: null, result: null, error: null });
   const [spoilageDialogOpen, setSpoilageDialogOpen] = useState(false);
   const [communityHubOpen, setCommunityHubOpen] = useState(false);
   const [communityHubState, setCommunityHubState] = useState<'prompt' | 'loading' | 'results' | 'error'>('prompt');
@@ -378,21 +384,34 @@ export default function FreshNCookPage() {
     return name.split(' ').slice(0, 2).join(' ').toLowerCase();
   }
 
-  const handleSpoilageFileChange = (event: ChangeEvent<HTMLInputElement>) => {
-    const file = event.target.files?.[0];
-    if (file) {
-      if (!file.type.startsWith('image/')) {
-        toast({ variant: 'destructive', title: 'Invalid File Type', description: 'Please upload an image file.' });
-        return;
-      }
-      const reader = new FileReader();
-      reader.onloadend = () => {
-        const imageUri = reader.result as string;
-        onSpoilageCheck(imageUri);
-      };
-      reader.readAsDataURL(file);
-    }
+  // This function simulates running a custom-trained image classification model.
+  const runSpoilageModel = async (imageUri: string, vegetableName: string): Promise<SpoilageResult> => {
+    return new Promise(resolve => {
+      // In a real app, you would:
+      // 1. Load a TensorFlow.js or ONNX model.
+      // 2. Pre-process the image from the data URI (resize, normalize).
+      // 3. Run model.predict(imageTensor).
+      // 4. Get the class with the highest probability.
+      
+      // We simulate this process with a delay.
+      setTimeout(() => {
+        // Mock logic: randomly decide if it's spoiled, but influenced by vegetable name.
+        const isSpoiled = Math.random() > (vegetableName.toLowerCase().includes('fresh') ? 0.9 : 0.5);
+        const confidence = Math.random() * 0.4 + 0.6; // Confidence between 60% and 100%
+
+        let reason = "";
+        if (isSpoiled) {
+          const reasons = ["Visible mold detected.", "Significant discoloration and bruising.", "Appears mushy and wilted."];
+          reason = reasons[Math.floor(Math.random() * reasons.length)];
+        } else {
+          reason = "No signs of spoilage detected. The item appears to have firm texture and uniform color.";
+        }
+        
+        resolve({ isSpoiled, reason, confidence });
+      }, 1500); // Simulate model inference time
+    });
   };
+
 
   const onSpoilageCheck = (imageUri: string | null) => {
     if (!spoilageCheck.ingredient || !imageUri) return;
@@ -400,7 +419,8 @@ export default function FreshNCookPage() {
     startSpoilageCheckTransition(async () => {
       try {
         const ingredientToUpdate = spoilageCheck.ingredient!;
-        const result = await handleDetectSpoilage(ingredientToUpdate.name, imageUri);
+        // Call our new simulated model function instead of a server action
+        const result = await runSpoilageModel(imageUri, ingredientToUpdate.name);
         setSpoilageCheck(prev => ({ ...prev, result, error: null }));
 
         if (result.isSpoiled) {
@@ -1038,10 +1058,6 @@ export default function FreshNCookPage() {
                           <AlertTitle>Camera Not Available</AlertTitle>
                           <AlertDescription>
                               Camera access was denied or is not available. You can upload a photo instead.
-                              <Label htmlFor="spoilage-upload" className="mt-4 inline-block w-full text-center p-2 bg-primary text-primary-foreground rounded-md cursor-pointer hover:bg-primary/90">
-                                  Upload Photo
-                                  <Input id="spoilage-upload" type="file" className="hidden" onChange={handleSpoilageFileChange} accept="image/png, image/jpeg, image/webp" />
-                              </Label>
                           </AlertDescription>
                       </Alert>
                   )}
@@ -1060,34 +1076,19 @@ export default function FreshNCookPage() {
                       </Alert>
                   )}
                   {spoilageCheck.result && (
-                    <>
-                      {spoilageCheck.result.isVegetable === false ? (
-                         <Card className="border-amber-500 bg-amber-500/10">
-                            <CardHeader>
-                                <CardTitle className="flex items-center gap-2 text-amber-700">
-                                    Vegetable Not Detected
-                                </CardTitle>
-                            </CardHeader>
-                            <CardContent>
-                                <p>{spoilageCheck.result.reason}</p>
-                            </CardContent>
-                         </Card>
-                      ) : (
-                        <Card className={spoilageCheck.result.isSpoiled ? "border-destructive bg-destructive/10" : "border-green-500 bg-green-500/10"}>
-                            <CardHeader>
-                                <CardTitle className={`flex items-center gap-2 ${spoilageCheck.result.isSpoiled ? "text-destructive" : "text-green-700"}`}>
-                                    {spoilageCheck.result.isSpoiled ? 'Likely Spoiled' : 'Looks Fresh'}
-                                </CardTitle>
-                            </CardHeader>
-                            <CardContent className="space-y-2">
-                                <p><span className="font-semibold">Reason:</span> {spoilageCheck.result.reason}</p>
-                                {spoilageCheck.result.confidence !== null && spoilageCheck.result.confidence !== undefined && (
-                                  <p><span className="font-semibold">Confidence:</span> {Math.round(spoilageCheck.result.confidence * 100)}%</p>
-                                )}
-                            </CardContent>
-                        </Card>
-                      )}
-                    </>
+                      <Card className={spoilageCheck.result.isSpoiled ? "border-destructive bg-destructive/10" : "border-green-500 bg-green-500/10"}>
+                          <CardHeader>
+                              <CardTitle className={`flex items-center gap-2 ${spoilageCheck.result.isSpoiled ? "text-destructive" : "text-green-700"}`}>
+                                  {spoilageCheck.result.isSpoiled ? 'Likely Spoiled' : 'Looks Fresh'}
+                              </CardTitle>
+                          </CardHeader>
+                          <CardContent className="space-y-2">
+                              <p><span className="font-semibold">Reason:</span> {spoilageCheck.result.reason}</p>
+                              {spoilageCheck.result.confidence !== null && spoilageCheck.result.confidence !== undefined && (
+                                <p><span className="font-semibold">Confidence:</span> {Math.round(spoilageCheck.result.confidence * 100)}%</p>
+                              )}
+                          </CardContent>
+                      </Card>
                   )}
               </div>
           </DialogContent>

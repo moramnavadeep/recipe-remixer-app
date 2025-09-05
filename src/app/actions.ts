@@ -4,7 +4,6 @@
 import { extractIngredients } from '@/ai/flows/extract-ingredients-from-receipt';
 import { suggestRecipes } from '@/ai/flows/suggest-recipes-from-ingredients';
 import { generateRecipeImage } from '@/ai/flows/generate-recipe-image';
-import { detectSpoiledVegetable } from '@/ai/flows/detect-spoiled-vegetable';
 import { generateRecipePlan } from '@/ai/flows/generate-recipe-plan';
 import { generateRecipeAudio } from '@/ai/flows/generate-recipe-audio';
 import { translateRecipe } from '@/ai/flows/translate-recipe';
@@ -13,7 +12,6 @@ import { translateRecipePlan } from '@/ai/flows/translate-recipe-plan';
 import type { ExtractIngredientsOutput } from '@/ai/types/extract-ingredients-from-receipt';
 import type { SuggestRecipesInput, SuggestRecipesOutput, Recipe } from '@/ai/types/suggest-recipes-from-ingredients';
 import type { GenerateRecipeImageInput } from '@/ai/types/generate-recipe-image';
-import type { DetectSpoiledVegetableInput } from '@/ai/types/detect-spoiled-vegetable';
 import type { GenerateRecipePlanInput, GenerateRecipePlanOutput } from '@/ai/types/generate-recipe-plan';
 import type { GenerateRecipeAudioInput } from '@/ai/types/generate-recipe-audio';
 import type { TranslateRecipeInput, TranslateRecipeOutput } from '@/ai/types/translate-recipe';
@@ -63,20 +61,6 @@ export async function handleGenerateImage(recipeName: string) {
   const input: GenerateRecipeImageInput = recipeName;
   const output = await generateRecipeImage(input);
   return output;
-}
-
-export async function handleDetectSpoilage(vegetableName: string, vegetableImageUri: string) {
-  if (!vegetableName || !vegetableImageUri) {
-    throw new Error('Vegetable name and image are required.');
-  }
-  const input: DetectSpoiledVegetableInput = { vegetableName, vegetableImageUri };
-  try {
-    const output = await detectSpoiledVegetable(input);
-    return output;
-  } catch (error) {
-    console.error('Error detecting spoilage:', error);
-    throw new Error('Failed to analyze vegetable. The AI may be experiencing high load. Please try again in a moment.');
-  }
 }
 
 export async function handleGenerateRecipePlan(recipeName: string) {
