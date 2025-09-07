@@ -7,7 +7,4 @@ config();
 import '@/ai/flows/extract-ingredients-from-receipt.ts';
 import '@/ai/flows/suggest-recipes-from-ingredients.ts';
 import '@/ai/flows/generate-recipe-image.ts';
-import '@/ai/flows/generate-recipe-plan.ts';
-import '@/ai/flows/generate-recipe-audio.ts';
-import '@/ai/flows/translate-recipe.ts';
-import '@/ai/flows/translate-recipe-plan.ts';
+import '@/ai

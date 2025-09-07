@@ -1,4 +1,3 @@
-
 'use client';
 
 import React, { useState, useTransition, ChangeEvent, useRef, useEffect } from 'react';
@@ -160,7 +159,7 @@ export default function FreshNCookPage() {
         toast({
             variant: 'destructive',
             title: 'Scanner Unavailable',
-            description: 'The freshness detection model could not be loaded. Please refresh the page to try again.'
+            description: 'The freshness detection model could not be loaded. Ensure model files are present in public/model_web/ and are not corrupted. Please refresh the page to try again.'
         });
       } finally {
         setIsModelLoading(false);
@@ -450,15 +449,13 @@ export default function FreshNCookPage() {
         const prediction = model.predict(tensor) as tf.Tensor;
         const predictionData = await prediction.data();
         
-        // Clean up tensors to free memory.
         tensor.dispose();
         prediction.dispose();
   
-        // Assuming your model outputs probabilities for ['Fresh', 'Rotten']
+        const classes = ['Fresh', 'Rotten'];
         const confidence = Math.max(...predictionData);
-        const resultIndex = predictionData.indexOf(confidence);
-        const predictionText = resultIndex === 0 ? 'Fresh' : 'Rotten';
-  
+        const predictionText = classes[predictionData.indexOf(confidence)] as 'Fresh' | 'Rotten';
+
         const finalResult: SpoilageResult = { prediction: predictionText, confidence };
   
         setSpoilageCheck(prev => ({ ...prev, result: finalResult, error: null }));
@@ -1077,7 +1074,7 @@ export default function FreshNCookPage() {
                                   <div className="w-2/3 h-2/3 border-2 border-dashed border-white/50 rounded-lg"/>
                              </div>
                           </div>
-                          <Button onClick={onSpoilageCheck} disabled={isCheckingSpoilage} className="w-full">
+                          <Button onClick={onSpoilageCheck} disabled={isCheckingSpoilage || isModelLoading} className="w-full">
                               {isCheckingSpoilage ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Camera className="mr-2 h-4 w-4" />}
                               {isCheckingSpoilage ? 'Analyzing...' : 'Scan Vegetable'}
                           </Button>
@@ -1183,5 +1180,3 @@ export default function FreshNCookPage() {
     </TooltipProvider>
   );
 }
-
-    
