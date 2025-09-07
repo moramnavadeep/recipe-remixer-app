@@ -1,22 +1,11 @@
-# Spoilage Detection Model
+This directory is for the web-compatible TensorFlow.js model files.
 
-This directory is intended to hold the web-friendly TensorFlow.js model files for spoilage detection.
+After training your model in Python and saving it as an `.h5` file (e.g., `spoil_detection_model.h5`), you must convert it to the TensorFlow.js format.
 
-## How to Generate These Files
+1. Install the converter:
+pip install tensorflowjs
 
-1.  **Train Your Model**: Train your CNN model in Python using TensorFlow/Keras and save it as a `.h5` or `.keras` file. For this app, the model should be trained on 128x128 pixel images.
+2. Run the converter from the root of your project:
+tensorflowjs_converter --input_format keras /path/to/your/spoil_detection_model.h5 ./public/model_web
 
-2.  **Install TensorFlow.js Converter**:
-    ```bash
-    pip install tensorflowjs
-    ```
-
-3.  **Run the Converter**: Navigate to the directory containing your saved model file and run the following command. Replace `spoil_detection_model.h5` with your model's filename.
-
-    ```bash
-    tensorflowjs_converter --input_format keras spoil_detection_model.h5 ./model_web
-    ```
-
-4.  **Copy Files**: This command will create a `model_web` directory containing `model.json` and several `group1-shard...` binary files. Copy all of these generated files into *this* directory (`public/model_web`).
-
-The application is already configured to load the model from this location.
+This command will generate the `model.json` and `group1-shard*.bin` files in this directory. The application is already configured to load the model from here.
