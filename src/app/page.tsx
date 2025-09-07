@@ -393,90 +393,88 @@ export default function FreshNCookPage() {
   
     setSpoilageCheck(prev => ({ ...prev, result: null, error: null }));
     startSpoilageCheckTransition(async () => {
+      let model: tf.LayersModel;
+  
+      // 1. Load the model, with specific error handling
       try {
-        // 1. Load the model if it hasn't been loaded yet.
         if (!modelRef.current) {
           toast({ title: 'Loading AI Model...', description: 'This may take a moment on the first scan.' });
-          const model = await tf.loadLayersModel('/model_web/model.json');
+          model = await tf.loadLayersModel('/model_web/model.json');
           modelRef.current = model;
           toast({ title: 'Model Loaded!', description: 'Ready to scan.' });
         }
+        model = modelRef.current;
+      } catch (e) {
+        console.error("Model loading failed:", e);
+        const errorMessage = "Failed to load AI model. Ensure model files in `public/model_web` are correct and not corrupted.";
+        setSpoilageCheck(prev => ({ ...prev, error: errorMessage }));
+        toast({ variant: 'destructive', title: 'Model Load Failed', description: "Could not load the spoilage detection model." });
+        return;
+      }
   
-        // 2. Capture image from video stream
+      // 2. Perform prediction, with its own error handling
+      try {
         const video = videoRef.current;
         const canvas = canvasRef.current;
         canvas.width = video.videoWidth;
         canvas.height = video.videoHeight;
         const context = canvas.getContext('2d');
-        if (!context) {
-          throw new Error("Could not get canvas context.");
-        }
+        if (!context) throw new Error("Could not get canvas context.");
+        
         context.drawImage(video, 0, 0, canvas.width, canvas.height);
   
-        // 3. Preprocess the image
         const tensor = tf.tidy(() => {
           let img = tf.browser.fromPixels(canvas);
-          // Resize to 128x128, as expected by the model
           img = tf.image.resizeNearestNeighbor(img, [128, 128]);
-          // Normalize pixel values to be between 0 and 1
           const normalized = img.toFloat().div(255.0);
-          // Add a batch dimension
           return normalized.expandDims();
         });
   
-        // 4. Make a prediction
-        const model = modelRef.current;
         const prediction = model.predict(tensor) as tf.Tensor;
         const predictionData = await prediction.data();
         
-        // Clean up tensors
         tensor.dispose();
         prediction.dispose();
   
-        // 5. Interpret the result
-        // Assuming your model outputs: [probability_fresh, probability_rotten]
         const confidence = Math.max(...predictionData);
         const resultIndex = predictionData.indexOf(confidence);
         const predictionText = resultIndex === 0 ? 'Fresh' : 'Rotten';
   
-        const finalResult: SpoilageResult = {
-          prediction: predictionText,
-          confidence: confidence,
-        };
+        const finalResult: SpoilageResult = { prediction: predictionText, confidence };
   
         setSpoilageCheck(prev => ({ ...prev, result: finalResult, error: null }));
-
+  
         if (finalResult.prediction === 'Rotten' && spoilageCheck.ingredient) {
-            const ingredientToUpdate = spoilageCheck.ingredient;
-            toast({
-                title: "Item Spoiled",
-                description: `One ${ingredientToUpdate.name} has been moved to the discard pile.`,
-                variant: "destructive"
-            });
-
-            setIngredients(prev => {
-                const ingredientIndex = prev.findIndex(ing => ing.name.toLowerCase() === ingredientToUpdate.name.toLowerCase());
-                if (ingredientIndex === -1) return prev;
-                
-                const currentIngredient = prev[ingredientIndex];
-                if (currentIngredient.quantity > 1) {
-                    const updatedIngredients = [...prev];
-                    updatedIngredients[ingredientIndex] = { ...currentIngredient, quantity: currentIngredient.quantity - 1 };
-                    return updatedIngredients;
-                } else {
-                    return prev.filter((_, index) => index !== ingredientIndex);
-                }
-            });
-
-            setSpoiledCount(prev => ({
-                ...prev,
-                [ingredientToUpdate.name]: (prev[ingredientToUpdate.name] || 0) + 1
-            }));
+          const ingredientToUpdate = spoilageCheck.ingredient;
+          toast({
+              title: "Item Spoiled",
+              description: `One ${ingredientToUpdate.name} has been moved to the discard pile.`,
+              variant: "destructive"
+          });
+  
+          setIngredients(prev => {
+              const ingredientIndex = prev.findIndex(ing => ing.name.toLowerCase() === ingredientToUpdate.name.toLowerCase());
+              if (ingredientIndex === -1) return prev;
+              
+              const currentIngredient = prev[ingredientIndex];
+              if (currentIngredient.quantity > 1) {
+                  const updatedIngredients = [...prev];
+                  updatedIngredients[ingredientIndex] = { ...currentIngredient, quantity: currentIngredient.quantity - 1 };
+                  return updatedIngredients;
+              } else {
+                  return prev.filter((_, index) => index !== ingredientIndex);
+              }
+          });
+  
+          setSpoiledCount(prev => ({
+              ...prev,
+              [ingredientToUpdate.name]: (prev[ingredientToUpdate.name] || 0) + 1
+          }));
         }
-
       } catch (e: any) {
-        console.error("Spoilage check failed:", e);
-        setSpoilageCheck(prev => ({ ...prev, result: null, error: 'Failed to analyze image. Ensure model files are present in public/model_web/.' }));
+        console.error("Spoilage prediction failed:", e);
+        const errorMessage = "Failed to analyze image. Ensure model files are present in public/model_web/.";
+        setSpoilageCheck(prev => ({ ...prev, result: null, error: errorMessage }));
         toast({
           variant: 'destructive',
           title: 'Analysis Failed',
