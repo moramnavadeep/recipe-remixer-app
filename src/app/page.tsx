@@ -125,11 +125,9 @@ export default function FreshNCookPage() {
   const [communityHubOpen, setCommunityHubOpen] = useState(false);
   const [communityHubState, setCommunityHubState] = useState<'prompt' | 'loading' | 'results' | 'error'>('prompt');
   const [hasCameraPermission, setHasCameraPermission] = useState<boolean | null>(null);
-  const [cameraStream, setCameraStream] = useState<MediaStream | null>(null);
   const videoRef = useRef<HTMLVideoElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
 
-  // Ref to hold the loaded TensorFlow.js model
   const modelRef = useRef<tf.LayersModel | null>(null);
   const [isModelLoading, setIsModelLoading] = useState(true);
   
@@ -146,7 +144,6 @@ export default function FreshNCookPage() {
     return () => unsubscribe();
   }, [auth]);
 
-  // Effect to load the TensorFlow.js model once on component mount
   useEffect(() => {
     async function loadModel() {
       try {
@@ -203,58 +200,51 @@ export default function FreshNCookPage() {
     }
   }, [favorites]);
 
-  // Effect to request camera permission and manage stream
   useEffect(() => {
-    if (spoilageDialogOpen) {
-      let stream: MediaStream;
-      const getCameraPermission = async () => {
-        if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
-          setHasCameraPermission(false);
-          return;
-        }
+    let stream: MediaStream | null = null;
+  
+    const enableCamera = async () => {
+      if (spoilageDialogOpen && hasCameraPermission === null) {
         try {
+          if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+            throw new Error("Camera not supported by this browser.");
+          }
           // First, try to get the back camera
-          stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' } });
-        } catch (error) {
-          console.log("Could not get environment camera, trying default", error);
           try {
+            stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' } });
+          } catch (error) {
+            console.log("Could not get environment camera, trying default", error);
             // If that fails, fall back to any available camera
             stream = await navigator.mediaDevices.getUserMedia({ video: true });
-          } catch (e) {
-            console.error('Error accessing camera:', e);
-            setHasCameraPermission(false);
-            toast({
-              variant: 'destructive',
-              title: 'Camera Access Denied',
-              description: 'Please enable camera permissions in your browser settings.',
-            });
-            return;
           }
+  
+          if (videoRef.current) {
+            videoRef.current.srcObject = stream;
+          }
+          setHasCameraPermission(true);
+        } catch (error) {
+          console.error('Error accessing camera:', error);
+          setHasCameraPermission(false);
+          toast({
+            variant: 'destructive',
+            title: 'Camera Access Denied',
+            description: 'Please enable camera permissions in your browser settings.',
+          });
         }
-        setCameraStream(stream);
-        setHasCameraPermission(true);
-      };
-      getCameraPermission();
-
-      return () => {
-        // Stop all tracks in the stream when the component unmounts or dialog closes
-        if (cameraStream) {
-            cameraStream.getTracks().forEach(track => track.stop());
-        }
-        setCameraStream(null);
-      };
-    }
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [spoilageDialogOpen, toast]);
-
-  // Effect to attach stream to video element
-  useEffect(() => {
-    if (cameraStream && videoRef.current) {
-      videoRef.current.srcObject = cameraStream;
-      videoRef.current.play();
-    }
-  }, [cameraStream]);
-
+      }
+    };
+  
+    enableCamera();
+  
+    // Cleanup function to stop the camera stream when the dialog is closed
+    return () => {
+      if (videoRef.current && videoRef.current.srcObject) {
+        const stream = videoRef.current.srcObject as MediaStream;
+        stream.getTracks().forEach(track => track.stop());
+        videoRef.current.srcObject = null;
+      }
+    };
+  }, [spoilageDialogOpen, hasCameraPermission, toast]);
 
   const toggleFavorite = (recipe: Recipe) => {
     setFavorites(prev => {
@@ -437,10 +427,8 @@ export default function FreshNCookPage() {
         
         context.drawImage(video, 0, 0, canvas.width, canvas.height);
   
-        // Preprocess the image to match the model's input requirements.
         const tensor = tf.tidy(() => {
           let img = tf.browser.fromPixels(canvas);
-          // Resize to 128x128, normalize to [0, 1], and add a batch dimension.
           img = tf.image.resizeNearestNeighbor(img, [128, 128]);
           const normalized = img.toFloat().div(255.0);
           return normalized.expandDims();
@@ -453,8 +441,10 @@ export default function FreshNCookPage() {
         prediction.dispose();
   
         const classes = ['Fresh', 'Rotten'];
-        const confidence = Math.max(...predictionData);
-        const predictionText = classes[predictionData.indexOf(confidence)] as 'Fresh' | 'Rotten';
+        const confidence = Math.max(...Array.from(predictionData as Float32Array));
+        const predictionIndex = (predictionData as Float32Array).indexOf(confidence);
+        const predictionText = classes[predictionIndex] as 'Fresh' | 'Rotten';
+
 
         const finalResult: SpoilageResult = { prediction: predictionText, confidence };
   
@@ -1056,14 +1046,26 @@ export default function FreshNCookPage() {
           <DialogContent className="max-w-md">
               <DialogHeader>
                   <DialogTitle className="font-headline text-2xl">Check Freshness: {spoilageCheck.ingredient?.name}</DialogTitle>
+                  <DialogDescription>Point your camera at the vegetable and click scan.</DialogDescription>
               </DialogHeader>
               <div className="space-y-4">
                   <canvas ref={canvasRef} className="hidden"></canvas>
+                  
                   {hasCameraPermission === null && (
                       <div className="flex flex-col items-center justify-center h-48">
                           <Loader2 className="h-8 w-8 animate-spin text-muted-foreground"/>
                           <p className="mt-4 text-muted-foreground">Requesting camera access...</p>
                       </div>
+                  )}
+
+                  {hasCameraPermission === false && (
+                      <Alert variant="destructive">
+                          <Video className="h-4 w-4" />
+                          <AlertTitle>Camera Not Available</AlertTitle>
+                          <AlertDescription>
+                              Camera access was denied or is not available. Please try again.
+                          </AlertDescription>
+                      </Alert>
                   )}
 
                   {hasCameraPermission === true && (
@@ -1079,16 +1081,6 @@ export default function FreshNCookPage() {
                               {isCheckingSpoilage ? 'Analyzing...' : 'Scan Vegetable'}
                           </Button>
                       </div>
-                  )}
-                  
-                  {hasCameraPermission === false && (
-                      <Alert>
-                          <Video className="h-4 w-4" />
-                          <AlertTitle>Camera Not Available</AlertTitle>
-                          <AlertDescription>
-                              Camera access was denied or is not available. Please try again.
-                          </AlertDescription>
-                      </Alert>
                   )}
                   
                   {isCheckingSpoilage && !spoilageCheck.result && (
@@ -1150,8 +1142,7 @@ export default function FreshNCookPage() {
               {communityHubState === 'error' && (
                   <Alert variant="destructive">
                       <AlertCircle className="h-4 w-4" />
-                      <AlertTitle>Location Access Denied</AlertTitle>
-                      <AlertDescription>
+                      <AlertTitle>Location Access Denied</AlertTitle>                      <AlertDescription>
                           You have denied access to your location. We can't find nearby centers without it. Please enable location permissions in your browser settings and try again.
                       </AlertDescription>
                   </Alert>
