@@ -1,3 +1,4 @@
+
 'use client';
 
 import React, { useState, useTransition, ChangeEvent, useRef, useEffect } from 'react';
@@ -194,44 +195,39 @@ export default function FreshNCookPage() {
 
   useEffect(() => {
     let stream: MediaStream | null = null;
-    
+  
     if (spoilageDialogOpen) {
-        const getCameraPermission = async () => {
-            try {
-                // Prefer front camera on mobile, otherwise any camera
-                stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'user' } });
-            } catch (error) {
-                console.log("Could not get user camera, trying environment", error);
-                try {
-                    // Fallback to back camera
-                    stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' } });
-                } catch (e) {
-                    console.error('Error accessing camera:', e);
-                    setHasCameraPermission(false);
-                    toast({
-                        variant: 'destructive',
-                        title: 'Camera Access Denied',
-                        description: 'Please enable camera permissions in your browser settings.',
-                    });
-                    return;
-                }
-            }
-
-            setHasCameraPermission(true);
-            if (videoRef.current) {
-                videoRef.current.srcObject = stream;
-            }
-        };
-
-        getCameraPermission();
-    }
-    
-    return () => {
-        if (videoRef.current && videoRef.current.srcObject) {
-            const currentStream = videoRef.current.srcObject as MediaStream;
-            currentStream.getTracks().forEach(track => track.stop());
-            videoRef.current.srcObject = null;
+      const getCameraPermission = async () => {
+        try {
+          // Prefer the user-facing (front) camera for mobile
+          const constraints = { video: { facingMode: 'user' } };
+          stream = await navigator.mediaDevices.getUserMedia(constraints);
+          setHasCameraPermission(true);
+  
+          if (videoRef.current) {
+            videoRef.current.srcObject = stream;
+          }
+        } catch (error) {
+          console.error('Error accessing camera:', error);
+          setHasCameraPermission(false);
+          toast({
+            variant: 'destructive',
+            title: 'Camera Access Denied',
+            description: 'Could not access the front camera. Please enable camera permissions in your browser settings to use this feature.',
+          });
         }
+      };
+  
+      getCameraPermission();
+    }
+  
+    // Cleanup function
+    return () => {
+      if (videoRef.current && videoRef.current.srcObject) {
+        const currentStream = videoRef.current.srcObject as MediaStream;
+        currentStream.getTracks().forEach(track => track.stop());
+        videoRef.current.srcObject = null;
+      }
     };
   }, [spoilageDialogOpen, toast]);
 
@@ -1166,3 +1162,5 @@ export default function FreshNCookPage() {
     </TooltipProvider>
   );
 }
+
+    
