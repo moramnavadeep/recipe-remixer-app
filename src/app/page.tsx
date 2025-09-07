@@ -196,28 +196,35 @@ export default function FreshNCookPage() {
   useEffect(() => {
     let stream: MediaStream | null = null;
   
-    if (spoilageDialogOpen) {
-      const getCameraPermission = async () => {
+    const getCameraPermission = async () => {
+      try {
+        // Prefer the back camera (environment) for scanning
+        const constraints = { video: { facingMode: 'environment' } };
+        stream = await navigator.mediaDevices.getUserMedia(constraints);
+      } catch (error) {
+        console.log("Could not get environment (back) camera, trying any default camera", error);
         try {
-          // Prefer the user-facing (front) camera for mobile
-          const constraints = { video: { facingMode: 'user' } };
-          stream = await navigator.mediaDevices.getUserMedia(constraints);
-          setHasCameraPermission(true);
-  
-          if (videoRef.current) {
-            videoRef.current.srcObject = stream;
-          }
-        } catch (error) {
-          console.error('Error accessing camera:', error);
+          // If back camera fails, fall back to any available camera
+          stream = await navigator.mediaDevices.getUserMedia({ video: true });
+        } catch (e) {
+          console.error('Error accessing any camera:', e);
           setHasCameraPermission(false);
           toast({
             variant: 'destructive',
             title: 'Camera Access Denied',
-            description: 'Could not access the front camera. Please enable camera permissions in your browser settings to use this feature.',
+            description: 'Please enable camera permissions in your browser settings to use this feature.',
           });
+          return;
         }
-      };
+      }
+      
+      setHasCameraPermission(true);
+      if (videoRef.current) {
+        videoRef.current.srcObject = stream;
+      }
+    };
   
+    if (spoilageDialogOpen) {
       getCameraPermission();
     }
   
