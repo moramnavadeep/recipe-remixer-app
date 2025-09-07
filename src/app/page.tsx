@@ -40,7 +40,7 @@ type SpoilageResult = {
 };
 
 const RecipeCard = ({ recipe, onSelect, onToggleFavorite, isFavorited }: { recipe: Recipe, onSelect: (recipe: Recipe) => void, onToggleFavorite: (recipe: Recipe) => void, isFavorited: boolean }) => (
-    <Card className="flex flex-col overflow-hidden shadow-lg hover:shadow-xl transition-shadow duration-300 relative">
+    <Card className="flex flex-col overflow-hidden shadow-lg hover:shadow-xl transition-shadow duration-300 h-full">
         <CardHeader className="p-0 relative">
             <Image src={recipe.imageUrl || "https://placehold.co/600x400.png"} alt={recipe.name} width={600} height={400} className="object-cover w-full h-48" data-ai-hint={`${recipe.name.split(' ').slice(0, 2).join(' ').toLowerCase()}`} />
             <Button size="icon" variant="ghost" className="absolute top-2 right-2 bg-white/70 hover:bg-white rounded-full h-8 w-8 z-10" onClick={(e) => { e.stopPropagation(); onToggleFavorite(recipe);}}>
@@ -193,38 +193,45 @@ export default function FreshNCookPage() {
   }, [favorites]);
 
   useEffect(() => {
-    if (!spoilageDialogOpen) {
-        return;
+    let stream: MediaStream | null = null;
+    
+    if (spoilageDialogOpen) {
+        const getCameraPermission = async () => {
+            try {
+                // Prefer front camera on mobile, otherwise any camera
+                stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'user' } });
+            } catch (error) {
+                console.log("Could not get user camera, trying environment", error);
+                try {
+                    // Fallback to back camera
+                    stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' } });
+                } catch (e) {
+                    console.error('Error accessing camera:', e);
+                    setHasCameraPermission(false);
+                    toast({
+                        variant: 'destructive',
+                        title: 'Camera Access Denied',
+                        description: 'Please enable camera permissions in your browser settings.',
+                    });
+                    return;
+                }
+            }
+
+            setHasCameraPermission(true);
+            if (videoRef.current) {
+                videoRef.current.srcObject = stream;
+            }
+        };
+
+        getCameraPermission();
     }
     
-    const getCameraPermission = async () => {
-      try {
-        const stream = await navigator.mediaDevices.getUserMedia({video: true});
-        setHasCameraPermission(true);
-
-        if (videoRef.current) {
-          videoRef.current.srcObject = stream;
-        }
-      } catch (error) {
-        console.error('Error accessing camera:', error);
-        setHasCameraPermission(false);
-        toast({
-          variant: 'destructive',
-          title: 'Camera Access Denied',
-          description: 'Please enable camera permissions in your browser settings to use this app.',
-        });
-      }
-    };
-
-    getCameraPermission();
-    
-    // Cleanup function
     return () => {
-      if (videoRef.current && videoRef.current.srcObject) {
-        const stream = videoRef.current.srcObject as MediaStream;
-        stream.getTracks().forEach(track => track.stop());
-        videoRef.current.srcObject = null;
-      }
+        if (videoRef.current && videoRef.current.srcObject) {
+            const currentStream = videoRef.current.srcObject as MediaStream;
+            currentStream.getTracks().forEach(track => track.stop());
+            videoRef.current.srcObject = null;
+        }
     };
   }, [spoilageDialogOpen, toast]);
 
@@ -920,16 +927,19 @@ export default function FreshNCookPage() {
                 <TabsContent value="suggestions">
                     <div className="w-full">
                         <h2 className="text-3xl font-bold text-center mb-8 font-headline">Enjoy your meal!</h2>
-                        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 mt-6">
-                          {recipes.map((recipe, index) => (
-                            <RecipeCard 
-                                key={index} 
-                                recipe={recipe} 
-                                onSelect={handleSelectRecipe}
-                                onToggleFavorite={toggleFavorite}
-                                isFavorited={isFavorited(recipe)}
-                            />
-                          ))}
+                        <div className="relative">
+                            <div className="flex overflow-x-auto space-x-6 pb-4 md:grid md:grid-cols-2 lg:grid-cols-3 md:space-x-0 md:pb-0 md:gap-6">
+                                {recipes.map((recipe, index) => (
+                                    <div key={index} className="flex-shrink-0 w-80 md:w-auto">
+                                        <RecipeCard
+                                            recipe={recipe}
+                                            onSelect={handleSelectRecipe}
+                                            onToggleFavorite={toggleFavorite}
+                                            isFavorited={isFavorited(recipe)}
+                                        />
+                                    </div>
+                                ))}
+                            </div>
                         </div>
                         <div className="mt-8 text-center">
                             <Button onClick={() => onSuggest(true)} disabled={isSuggesting} variant="outline" className="text-base py-6">
@@ -943,16 +953,19 @@ export default function FreshNCookPage() {
                   <div className="w-full">
                       <h2 className="text-3xl font-bold text-center mb-8 font-headline">My Favorite Recipes</h2>
                       {favorites.length > 0 ? (
-                        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 mt-6">
-                          {favorites.map((recipe, index) => (
-                            <RecipeCard 
-                                key={index} 
-                                recipe={recipe} 
-                                onSelect={handleSelectRecipe}
-                                onToggleFavorite={toggleFavorite}
-                                isFavorited={isFavorited(recipe)}
-                            />
-                          ))}
+                        <div className="relative">
+                            <div className="flex overflow-x-auto space-x-6 pb-4 md:grid md:grid-cols-2 lg:grid-cols-3 md:space-x-0 md:pb-0 md:gap-6">
+                                {favorites.map((recipe, index) => (
+                                    <div key={index} className="flex-shrink-0 w-80 md:w-auto">
+                                        <RecipeCard
+                                            recipe={recipe}
+                                            onSelect={handleSelectRecipe}
+                                            onToggleFavorite={toggleFavorite}
+                                            isFavorited={isFavorited(recipe)}
+                                        />
+                                    </div>
+                                ))}
+                            </div>
                         </div>
                       ) : (
                         <p className="text-center text-muted-foreground mt-8">You haven't favorited any recipes yet. Click the heart on a recipe to save it!</p>
