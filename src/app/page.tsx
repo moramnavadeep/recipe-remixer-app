@@ -10,6 +10,8 @@ import { format, parseISO } from 'date-fns';
 import { useRouter } from 'next/navigation';
 import { getAuth, onAuthStateChanged, type User as FirebaseUser } from 'firebase/auth';
 import { app } from '@/lib/firebase';
+import * as tf from '@tensorflow/tfjs';
+
 
 import type { ExtractIngredientsOutput } from '@/ai/types/extract-ingredients-from-receipt';
 import type { SuggestRecipesOutput } from '@/ai/types/suggest-recipes-from-ingredients';
@@ -34,8 +36,7 @@ type AppMode = 'suggestions' | 'planner';
 
 // Type for our custom model's output
 type SpoilageResult = {
-  isSpoiled: boolean;
-  reason: string;
+  prediction: 'Fresh' | 'Rotten';
   confidence: number;
 };
 
@@ -128,6 +129,9 @@ export default function FreshNCookPage() {
   const [cameraStream, setCameraStream] = useState<MediaStream | null>(null);
   const videoRef = useRef<HTMLVideoElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
+
+  // Ref to hold the loaded TensorFlow.js model
+  const modelRef = useRef<tf.LayersModel | null>(null);
   
   useEffect(() => {
     const unsubscribe = onAuthStateChanged(auth, async (user) => {
@@ -384,115 +388,102 @@ export default function FreshNCookPage() {
     return name.split(' ').slice(0, 2).join(' ').toLowerCase();
   }
 
-  /**
-   * SIMULATION of running a custom-trained CNN model in the browser.
-   * In a production app, this function would load a pre-trained model (e.g., from TensorFlow.js)
-   * and perform the inference. The logic here simulates that process.
-   * @param imageUri - The image of the vegetable as a data URI.
-   * @param vegetableName - The name of the vegetable being checked.
-   * @returns A promise that resolves to a `SpoilageResult`.
-   */
-  const runSpoilageModel = async (imageUri: string, vegetableName: string): Promise<SpoilageResult> => {
-    console.log(`[Spoilage Model] Simulating inference for: ${vegetableName}`);
-    console.log('[Spoilage Model] Step 1: Simulating model loading (e.g., await tf.loadLayersModel(...))');
-    
-    // ===================================================================================
-    // == REAL-WORLD IMPLEMENTATION HOOK ==
-    // ===================================================================================
-    // 1. Load your custom-trained TensorFlow.js model here.
-    //    const model = await tf.loadLayersModel('https://path/to/your/model.json');
-    //
-    // 2. Pre-process the image from the `imageUri` into a tensor.
-    //    const imageElement = document.createElement('img');
-    //    imageElement.src = imageUri;
-    //    await imageElement.onload;
-    //    const tensor = tf.browser.fromPixels(imageElement).resizeBilinear([224, 224]).toFloat().div(255.0).expandDims();
-    //
-    // 3. Run inference.
-    //    const prediction = model.predict(tensor) as tf.Tensor;
-    //    const probabilities = await prediction.data(); // e.g., [0.95, 0.05] for [fresh, spoiled]
-    // ===================================================================================
-
-    console.log('[Spoilage Model] Step 2: Simulating model inference (model.predict)...');
-    
-    return new Promise(resolve => {
-      setTimeout(() => {
-        console.log('[Spoilage Model] Step 3: Got prediction from simulated model.');
-
-        // Mock logic: In a real model, you'd get this from `probabilities` array.
-        const isSpoiled = Math.random() > 0.5;
-        const confidence = Math.random() * 0.4 + 0.6; // Confidence between 60% and 100%
-
-        let reason = "";
-        if (isSpoiled) {
-          const reasons = ["Discoloration and mold spots detected.", "Shows signs of wilting and mushy texture.", "Bruising and soft spots are visible."];
-          reason = reasons[Math.floor(Math.random() * reasons.length)];
-        } else {
-          reason = "The item appears to have a firm texture, uniform color, and no visible blemishes.";
-        }
-        
-        console.log(`[Spoilage Model] Result: ${isSpoiled ? 'Spoiled' : 'Fresh'}, Confidence: ${confidence.toFixed(2)}`);
-        
-        resolve({ isSpoiled, reason, confidence });
-      }, 1500); // Simulate model inference time
-    });
-  };
-
-
-  const onSpoilageCheck = (imageUri: string | null) => {
-    if (!spoilageCheck.ingredient || !imageUri) return;
-
+  const onSpoilageCheck = async () => {
+    if (!videoRef.current || !canvasRef.current) return;
+  
+    setSpoilageCheck(prev => ({ ...prev, result: null, error: null }));
     startSpoilageCheckTransition(async () => {
       try {
-        const ingredientToUpdate = spoilageCheck.ingredient!;
-        // Call our simulated model function
-        const result = await runSpoilageModel(imageUri, ingredientToUpdate.name);
-        setSpoilageCheck(prev => ({ ...prev, result, error: null }));
-
-        if (result.isSpoiled) {
-          toast({
-            title: "Item Spoiled",
-            description: `One ${ingredientToUpdate.name} has been moved to the discard pile.`,
-            variant: "destructive"
-          });
-          
-          setIngredients(prev => {
-            const ingredientIndex = prev.findIndex(ing => ing.name.toLowerCase() === ingredientToUpdate.name.toLowerCase());
-            if (ingredientIndex === -1) return prev;
-            
-            const currentIngredient = prev[ingredientIndex];
-            if (currentIngredient.quantity > 1) {
-              const updatedIngredients = [...prev];
-              updatedIngredients[ingredientIndex] = { ...currentIngredient, quantity: currentIngredient.quantity - 1 };
-              return updatedIngredients;
-            } else {
-              return prev.filter((_, index) => index !== ingredientIndex);
-            }
-          });
-
-          setSpoiledCount(prev => ({
-            ...prev,
-            [ingredientToUpdate.name]: (prev[ingredientToUpdate.name] || 0) + 1
-          }));
+        // 1. Load the model if it hasn't been loaded yet.
+        if (!modelRef.current) {
+          toast({ title: 'Loading AI Model...', description: 'This may take a moment on the first scan.' });
+          const model = await tf.loadLayersModel('/model_web/model.json');
+          modelRef.current = model;
+          toast({ title: 'Model Loaded!', description: 'Ready to scan.' });
         }
+  
+        // 2. Capture image from video stream
+        const video = videoRef.current;
+        const canvas = canvasRef.current;
+        canvas.width = video.videoWidth;
+        canvas.height = video.videoHeight;
+        const context = canvas.getContext('2d');
+        if (!context) {
+          throw new Error("Could not get canvas context.");
+        }
+        context.drawImage(video, 0, 0, canvas.width, canvas.height);
+  
+        // 3. Preprocess the image
+        const tensor = tf.tidy(() => {
+          let img = tf.browser.fromPixels(canvas);
+          // Resize to 128x128, as expected by the model
+          img = tf.image.resizeNearestNeighbor(img, [128, 128]);
+          // Normalize pixel values to be between 0 and 1
+          const normalized = img.toFloat().div(255.0);
+          // Add a batch dimension
+          return normalized.expandDims();
+        });
+  
+        // 4. Make a prediction
+        const model = modelRef.current;
+        const prediction = model.predict(tensor) as tf.Tensor;
+        const predictionData = await prediction.data();
+        
+        // Clean up tensors
+        tensor.dispose();
+        prediction.dispose();
+  
+        // 5. Interpret the result
+        // Assuming your model outputs: [probability_fresh, probability_rotten]
+        const confidence = Math.max(...predictionData);
+        const resultIndex = predictionData.indexOf(confidence);
+        const predictionText = resultIndex === 0 ? 'Fresh' : 'Rotten';
+  
+        const finalResult: SpoilageResult = {
+          prediction: predictionText,
+          confidence: confidence,
+        };
+  
+        setSpoilageCheck(prev => ({ ...prev, result: finalResult, error: null }));
+
+        if (finalResult.prediction === 'Rotten' && spoilageCheck.ingredient) {
+            const ingredientToUpdate = spoilageCheck.ingredient;
+            toast({
+                title: "Item Spoiled",
+                description: `One ${ingredientToUpdate.name} has been moved to the discard pile.`,
+                variant: "destructive"
+            });
+
+            setIngredients(prev => {
+                const ingredientIndex = prev.findIndex(ing => ing.name.toLowerCase() === ingredientToUpdate.name.toLowerCase());
+                if (ingredientIndex === -1) return prev;
+                
+                const currentIngredient = prev[ingredientIndex];
+                if (currentIngredient.quantity > 1) {
+                    const updatedIngredients = [...prev];
+                    updatedIngredients[ingredientIndex] = { ...currentIngredient, quantity: currentIngredient.quantity - 1 };
+                    return updatedIngredients;
+                } else {
+                    return prev.filter((_, index) => index !== ingredientIndex);
+                }
+            });
+
+            setSpoiledCount(prev => ({
+                ...prev,
+                [ingredientToUpdate.name]: (prev[ingredientToUpdate.name] || 0) + 1
+            }));
+        }
+
       } catch (e: any) {
-        setSpoilageCheck(prev => ({ ...prev, result: null, error: e.message || 'An unknown error occurred.' }));
+        console.error("Spoilage check failed:", e);
+        setSpoilageCheck(prev => ({ ...prev, result: null, error: 'Failed to analyze image. Ensure model files are present in public/model_web/.' }));
+        toast({
+          variant: 'destructive',
+          title: 'Analysis Failed',
+          description: 'Could not perform spoilage check. Please try again.',
+        });
       }
     });
-  };
-
-  const handleCaptureAndScan = () => {
-    if (!videoRef.current || !canvasRef.current) return;
-    const video = videoRef.current;
-    const canvas = canvasRef.current;
-    canvas.width = video.videoWidth;
-    canvas.height = video.videoHeight;
-    const context = canvas.getContext('2d');
-    if(context){
-        context.drawImage(video, 0, 0, canvas.width, canvas.height);
-        const dataUri = canvas.toDataURL('image/jpeg');
-        onSpoilageCheck(dataUri);
-    }
   };
   
   const handleLanguageChange = (lang: string) => {
@@ -893,7 +884,6 @@ export default function FreshNCookPage() {
                                               <SelectItem value="it">Italian</SelectItem>
                                               <SelectItem value="hi">Hindi</SelectItem>
                                               <SelectItem value="bn">Bengali</SelectItem>
-                                              <SelectItem value="ta">Tamil</SelectItem>
                                           </SelectContent>
                                       </Select>
                                       <Button onClick={onGeneratePlanAudio} disabled={isGeneratingPlanAudio || isTranslatingPlan}>
@@ -1013,7 +1003,6 @@ export default function FreshNCookPage() {
                                           <SelectItem value="it">Italian</SelectItem>
                                           <SelectItem value="hi">Hindi</SelectItem>
                                           <SelectItem value="bn">Bengali</SelectItem>
-                                          <SelectItem value="ta">Tamil</SelectItem>
                                       </SelectContent>
                                   </Select>
                                   <Button onClick={onGenerateAudio} disabled={isGeneratingAudio || isTranslating}>
@@ -1071,7 +1060,7 @@ export default function FreshNCookPage() {
                                   <div className="w-2/3 h-2/3 border-2 border-dashed border-white/50 rounded-lg"/>
                              </div>
                           </div>
-                          <Button onClick={handleCaptureAndScan} disabled={isCheckingSpoilage} className="w-full">
+                          <Button onClick={onSpoilageCheck} disabled={isCheckingSpoilage} className="w-full">
                               {isCheckingSpoilage ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Camera className="mr-2 h-4 w-4" />}
                               {isCheckingSpoilage ? 'Analyzing...' : 'Scan Vegetable'}
                           </Button>
@@ -1102,17 +1091,14 @@ export default function FreshNCookPage() {
                       </Alert>
                   )}
                   {spoilageCheck.result && (
-                      <Card className={spoilageCheck.result.isSpoiled ? "border-destructive bg-destructive/10" : "border-green-500 bg-green-500/10"}>
+                      <Card className={spoilageCheck.result.prediction === 'Rotten' ? "border-destructive bg-destructive/10" : "border-green-500 bg-green-500/10"}>
                           <CardHeader>
-                              <CardTitle className={`flex items-center gap-2 ${spoilageCheck.result.isSpoiled ? "text-destructive" : "text-green-700"}`}>
-                                  {spoilageCheck.result.isSpoiled ? 'Likely Spoiled' : 'Looks Fresh'}
+                              <CardTitle className={`flex items-center gap-2 ${spoilageCheck.result.prediction === 'Rotten' ? "text-destructive" : "text-green-700"}`}>
+                                  {spoilageCheck.result.prediction === 'Rotten' ? 'Likely Rotten' : 'Looks Fresh'}
                               </CardTitle>
                           </CardHeader>
                           <CardContent className="space-y-2">
-                              <p><span className="font-semibold">Reason:</span> {spoilageCheck.result.reason}</p>
-                              {spoilageCheck.result.confidence !== null && spoilageCheck.result.confidence !== undefined && (
-                                <p><span className="font-semibold">Confidence:</span> {Math.round(spoilageCheck.result.confidence * 100)}%</p>
-                              )}
+                              <p><span className="font-semibold">Confidence:</span> {Math.round(spoilageCheck.result.confidence * 100)}%</p>
                           </CardContent>
                       </Card>
                   )}
