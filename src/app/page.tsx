@@ -197,28 +197,14 @@ export default function FreshNCookPage() {
         return;
     }
     
-    let stream: MediaStream | null = null;
-
     const getCameraPermission = async () => {
       try {
-        if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
-            throw new Error("Camera not supported by this browser.");
-        }
-        
-        // Attempt to get the back camera first, fall back to any camera
-        try {
-            stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' } });
-        } catch (error) {
-            console.warn("Could not get environment camera, trying default", error);
-            stream = await navigator.mediaDevices.getUserMedia({ video: true });
-        }
-        
+        const stream = await navigator.mediaDevices.getUserMedia({video: true});
         setHasCameraPermission(true);
 
         if (videoRef.current) {
           videoRef.current.srcObject = stream;
         }
-
       } catch (error) {
         console.error('Error accessing camera:', error);
         setHasCameraPermission(false);
@@ -231,12 +217,12 @@ export default function FreshNCookPage() {
     };
 
     getCameraPermission();
-
+    
+    // Cleanup function
     return () => {
-      // Cleanup function: stop camera stream when the dialog is closed.
       if (videoRef.current && videoRef.current.srcObject) {
-        const currentStream = videoRef.current.srcObject as MediaStream;
-        currentStream.getTracks().forEach(track => track.stop());
+        const stream = videoRef.current.srcObject as MediaStream;
+        stream.getTracks().forEach(track => track.stop());
         videoRef.current.srcObject = null;
       }
     };
@@ -1050,35 +1036,34 @@ export default function FreshNCookPage() {
                   <canvas ref={canvasRef} className="hidden"></canvas>
                   
                   <div className="w-full aspect-video bg-black rounded-md overflow-hidden relative">
-                      <video ref={videoRef} className="w-full h-full object-cover" autoPlay muted playsInline />
-                      {hasCameraPermission === true && <div className="absolute inset-0 bg-black/20 flex items-center justify-center">
-                          <div className="w-2/3 h-2/3 border-2 border-dashed border-white/50 rounded-lg"/>
-                      </div>}
+                    <video ref={videoRef} className="w-full h-full object-cover" autoPlay muted playsInline />
+                    {hasCameraPermission === false && (
+                        <div className="absolute inset-0 flex items-center justify-center bg-black/80">
+                            <Alert variant="destructive" className="w-5/6">
+                                <Video className="h-4 w-4" />
+                                <AlertTitle>Camera Access Denied</AlertTitle>
+                                <AlertDescription>
+                                    Please allow camera access in your browser settings to use this feature.
+                                </AlertDescription>
+                            </Alert>
+                        </div>
+                    )}
+                     {hasCameraPermission === true && (
+                        <div className="absolute inset-0 bg-black/20 flex items-center justify-center pointer-events-none">
+                            <div className="w-2/3 h-2/3 border-2 border-dashed border-white/50 rounded-lg"/>
+                        </div>
+                     )}
+                     {hasCameraPermission === null && (
+                        <div className="absolute inset-0 flex items-center justify-center bg-black/80">
+                             <Loader2 className="h-8 w-8 animate-spin text-white"/>
+                        </div>
+                     )}
                   </div>
-                  
-                  {hasCameraPermission === null && (
-                      <div className="flex flex-col items-center justify-center h-full">
-                          <Loader2 className="h-8 w-8 animate-spin text-muted-foreground"/>
-                          <p className="mt-4 text-muted-foreground">Requesting camera access...</p>
-                      </div>
-                  )}
 
-                  {hasCameraPermission === false && (
-                      <Alert variant="destructive">
-                          <Video className="h-4 w-4" />
-                          <AlertTitle>Camera Not Available</AlertTitle>
-                          <AlertDescription>
-                              Camera access was denied or is not available. Please try again.
-                          </AlertDescription>
-                      </Alert>
-                  )}
-
-                  {hasCameraPermission === true && (
-                      <Button onClick={onSpoilageCheck} disabled={isCheckingSpoilage || isModelLoading} className="w-full">
-                          {isCheckingSpoilage ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Camera className="mr-2 h-4 w-4" />}
-                          {isCheckingSpoilage ? 'Analyzing...' : 'Scan Vegetable'}
-                      </Button>
-                  )}
+                  <Button onClick={onSpoilageCheck} disabled={isCheckingSpoilage || isModelLoading || !hasCameraPermission} className="w-full">
+                      {isCheckingSpoilage ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Camera className="mr-2 h-4 w-4" />}
+                      {isCheckingSpoilage ? 'Analyzing...' : 'Scan Vegetable'}
+                  </Button>
                   
                   {isCheckingSpoilage && !spoilageCheck.result && (
                        <div className="flex items-center justify-center h-24">
