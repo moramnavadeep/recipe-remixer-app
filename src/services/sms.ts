@@ -2,17 +2,18 @@
 
 import React, { useState, useTransition, ChangeEvent, useRef, useEffect } from 'react';
 import Image from 'next/image';
-import { handleExtractIngredients, handleSuggestRecipes, handleGenerateImage, handleDetectSpoilage, handleGenerateRecipePlan, handleGenerateRecipeAudio, handleTranslateRecipe, handleGetUserProfile } from '@/app/actions';
+import { handleExtractIngredients, handleSuggestRecipes, handleGenerateImage, handleGenerateRecipePlan, handleGenerateRecipeAudio, handleTranslateRecipe, handleGetUserProfile, handleGeneratePlanAudio, handleTranslateRecipePlan } from '@/app/actions';
 import { useToast } from '@/hooks/use-toast';
-import { Leaf, Upload, ChefHat, X, Loader2, Plus, Sparkles, AlertCircle, RotateCcw, Clock, Microscope, Star, Heart, Bot, ClipboardCheck, Video, Camera, ArrowLeft, Trash2, Info, History, Languages, Mic, Film, Translate, User, HeartHandshake, MapPin, School, Hospital, HandHeart, LocateFixed } from 'lucide-react';
+import { Leaf, Upload, ChefHat, X, Loader2, Plus, Sparkles, AlertCircle, RotateCcw, Clock, Microscope, Star, Heart, Bot, ClipboardCheck, Video, Camera, ArrowLeft, Trash2, Info, History, Languages, Mic, Film, Translate, User, HeartHandshake, MapPin, School, Hospital, HandHeart, LocateFixed, Check } from 'lucide-react';
 import { format, parseISO } from 'date-fns';
 import { useRouter } from 'next/navigation';
 import { getAuth, onAuthStateChanged, type User as FirebaseUser } from 'firebase/auth';
 import { app } from '@/lib/firebase';
+import * as tf from '@tensorflow/tfjs';
+
 
 import type { ExtractIngredientsOutput } from '@/ai/types/extract-ingredients-from-receipt';
 import type { SuggestRecipesOutput } from '@/ai/types/suggest-recipes-from-ingredients';
-import type { DetectSpoiledVegetableOutput } from '@/ai/types/detect-spoiled-vegetable';
 import type { GenerateRecipePlanOutput } from '@/ai/types/generate-recipe-plan';
 import type { UserProfile } from '@/types/user';
 
@@ -32,6 +33,12 @@ type Ingredient = ExtractIngredientsOutput['ingredients'][0];
 type Recipe = SuggestRecipesOutput['recipes'][0];
 type AppMode = 'suggestions' | 'planner';
 
+// Type for our custom model's output
+type SpoilageResult = {
+  prediction: 'Fresh' | 'Rotten';
+  confidence: number;
+};
+
 const RecipeCard = ({ recipe, onSelect, onToggleFavorite, isFavorited }: { recipe: Recipe, onSelect: (recipe: Recipe) => void, onToggleFavorite: (recipe: Recipe) => void, isFavorited: boolean }) => (
     <Card className="flex flex-col overflow-hidden shadow-lg hover:shadow-xl transition-shadow duration-300 relative">
         <CardHeader className="p-0 relative">
@@ -50,11 +57,12 @@ const RecipeCard = ({ recipe, onSelect, onToggleFavorite, isFavorited }: { recip
 );
 
 const donationLocations = [
-  { name: 'The Akshaya Patra Foundation', address: 'Vasanthapura, Bengaluru, Karnataka', phone: '+91 80 3014 3400', type: 'charity' },
-  { name: 'Goonj - Head Office', address: 'Sarita Vihar, New Delhi, Delhi', phone: '+91 11 4140 1216', type: 'charity' },
-  { name: 'Roti Bank by Dabbawala', address: 'Lower Parel, Mumbai, Maharashtra', phone: '+91 98672 21310', type: 'charity' },
-  { name: 'Annapoorna Food Bank', address: 'Banjara Hills, Hyderabad, Telangana', phone: '+91 40 2335 5555', type: 'charity' },
+  { name: 'Christian Medical College', address: 'Ida Scudder Road, Vellore, Tamil Nadu', phone: '+91 416 228 1000', type: 'hospital' },
+  { name: 'Akshaya Trust', address: 'Gandhi Nagar, Vellore, Tamil Nadu', phone: '+91 416 224 4040', type: 'charity' },
+  { name: 'Voorhees College', address: 'Anna Salai, Vellore, Tamil Nadu', phone: '+91 416 222 0305', type: 'school' },
+  { name: 'Sri Narayani Peedam (Golden Temple)', address: 'Thirumalaikodi, Vellore, Tamil Nadu', phone: '+91 416 220 6600', type: 'charity' },
 ];
+
 
 const LocationIcon = ({ type }: { type: string }) => {
   switch (type) {
@@ -88,9 +96,14 @@ export default function FreshNCookPage() {
 
   const [plannerInput, setPlannerInput] = useState('');
   const [recipePlan, setRecipePlan] = useState<GenerateRecipePlanOutput | null>(null);
+  const [translatedPlan, setTranslatedPlan] = useState<GenerateRecipePlanOutput | null>(null);
+
   
   const [recipeLanguage, setRecipeLanguage] = useState('en');
   const [recipeAudioUrl, setRecipeAudioUrl] = useState<string | null>(null);
+  const [planLanguage, setPlanLanguage] = useState('en');
+  const [planAudioUrl, setPlanAudioUrl] = useState<string | null>(null);
+
 
   const [isExtracting, startExtractTransition] = useTransition();
   const [isSuggesting, startSuggestTransition] = useTransition();
@@ -98,13 +111,16 @@ export default function FreshNCookPage() {
   const [isPlanning, startPlanTransition] = useTransition();
   const [isGeneratingAudio, startAudioGenerationTransition] = useTransition();
   const [isTranslating, startTranslationTransition] = useTransition();
+  const [isGeneratingPlanAudio, startPlanAudioGenerationTransition] = useTransition();
+  const [isTranslatingPlan, startPlanTranslationTransition] = useTransition();
+
   const isLoading = isExtracting || isSuggesting || isPlanning;
 
   const { toast } = useToast();
   const fileInputRef = useRef<HTMLInputElement>(null);
   const processedRecipeNames = useRef(new Set<string>());
   
-  const [spoilageCheck, setSpoilageCheck] = useState<{ ingredient: Ingredient | null, result: DetectSpoiledVegetableOutput | null, error: string | null }>({ ingredient: null, result: null, error: null });
+  const [spoilageCheck, setSpoilageCheck] = useState<{ ingredient: Ingredient | null, result: SpoilageResult | null, error: string | null }>({ ingredient: null, result: null, error: null });
   const [spoilageDialogOpen, setSpoilageDialogOpen] = useState(false);
   const [communityHubOpen, setCommunityHubOpen] = useState(false);
   const [communityHubState, setCommunityHubState] = useState<'prompt' | 'loading' | 'results' | 'error'>('prompt');
@@ -112,6 +128,10 @@ export default function FreshNCookPage() {
   const [cameraStream, setCameraStream] = useState<MediaStream | null>(null);
   const videoRef = useRef<HTMLVideoElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
+
+  // Ref to hold the loaded TensorFlow.js model
+  const modelRef = useRef<tf.LayersModel | null>(null);
+  const [isModelLoading, setIsModelLoading] = useState(true);
   
   useEffect(() => {
     const unsubscribe = onAuthStateChanged(auth, async (user) => {
@@ -125,8 +145,38 @@ export default function FreshNCookPage() {
     });
     return () => unsubscribe();
   }, [auth]);
+
+  // Effect to load the TensorFlow.js model once on component mount
+  useEffect(() => {
+    async function loadModel() {
+      try {
+        const loadedModel = await tf.loadLayersModel('/model_web/model.json');
+        modelRef.current = loadedModel;
+        console.log("Spoilage detection model loaded successfully.");
+        toast({ title: 'AI Model Ready', description: 'The freshness scanner is now available.' });
+      } catch (e) {
+        console.error("Fatal: Model loading failed.", e);
+        toast({
+            variant: 'destructive',
+            title: 'Scanner Unavailable',
+            description: 'The freshness detection model could not be loaded. Ensure model files are present in public/model_web/ and are not corrupted. Please refresh the page to try again.'
+        });
+      } finally {
+        setIsModelLoading(false);
+      }
+    }
+    loadModel();
+  }, [toast]);
   
   const handleOpenSpoilageDialog = (ingredient: Ingredient) => {
+    if (isModelLoading) {
+        toast({ title: 'Please Wait', description: 'The freshness scanner AI is still loading.' });
+        return;
+    }
+    if (!modelRef.current) {
+        toast({ variant: 'destructive', title: 'Scanner Not Ready', description: 'The AI model is not available. Please try refreshing the page.' });
+        return;
+    }
     setSpoilageCheck({ ingredient, result: null, error: null });
     setHasCameraPermission(null);
     setSpoilageDialogOpen(true);
@@ -295,6 +345,9 @@ export default function FreshNCookPage() {
         try {
             const result = await handleGenerateRecipePlan(plannerInput);
             setRecipePlan(result);
+            setTranslatedPlan(null);
+            setPlanLanguage('en');
+            setPlanAudioUrl(null);
         } catch (e: any) {
             setError(e.message || 'An unknown error occurred during plan generation.');
         }
@@ -339,6 +392,9 @@ export default function FreshNCookPage() {
     if (recipePlan) {
       setRecipePlan(null);
       setAppMode('suggestions');
+      setTranslatedPlan(null);
+      setPlanAudioUrl(null);
+      setPlanLanguage('en');
       return;
     }
     if (recipes.length > 0) {
@@ -362,75 +418,86 @@ export default function FreshNCookPage() {
     return name.split(' ').slice(0, 2).join(' ').toLowerCase();
   }
 
-  const handleSpoilageFileChange = (event: ChangeEvent<HTMLInputElement>) => {
-    const file = event.target.files?.[0];
-    if (file) {
-      if (!file.type.startsWith('image/')) {
-        toast({ variant: 'destructive', title: 'Invalid File Type', description: 'Please upload an image file.' });
+  const onSpoilageCheck = async () => {
+    if (!videoRef.current || !canvasRef.current || !modelRef.current) {
+        toast({ variant: 'destructive', title: 'Scanner Not Ready', description: 'The camera or AI model is not available.' });
         return;
-      }
-      const reader = new FileReader();
-      reader.onloadend = () => {
-        const imageUri = reader.result as string;
-        onSpoilageCheck(imageUri);
-      };
-      reader.readAsDataURL(file);
     }
-  };
-
-  const onSpoilageCheck = (imageUri: string | null) => {
-    if (!spoilageCheck.ingredient || !imageUri) return;
-
+  
+    setSpoilageCheck(prev => ({ ...prev, result: null, error: null }));
     startSpoilageCheckTransition(async () => {
       try {
-        const ingredientToUpdate = spoilageCheck.ingredient!;
-        const result = await handleDetectSpoilage(ingredientToUpdate.name, imageUri);
-        setSpoilageCheck(prev => ({ ...prev, result, error: null }));
+        const model = modelRef.current!;
+        const video = videoRef.current;
+        const canvas = canvasRef.current;
+        canvas.width = video.videoWidth;
+        canvas.height = video.videoHeight;
+        const context = canvas.getContext('2d');
+        if (!context) throw new Error("Could not get canvas context.");
+        
+        context.drawImage(video, 0, 0, canvas.width, canvas.height);
+  
+        // Preprocess the image to match the model's input requirements.
+        const tensor = tf.tidy(() => {
+          let img = tf.browser.fromPixels(canvas);
+          // Resize to 128x128, normalize to [0, 1], and add a batch dimension.
+          img = tf.image.resizeNearestNeighbor(img, [128, 128]);
+          const normalized = img.toFloat().div(255.0);
+          return normalized.expandDims();
+        });
+  
+        const prediction = model.predict(tensor) as tf.Tensor;
+        const predictionData = await prediction.data();
+        
+        tensor.dispose();
+        prediction.dispose();
+  
+        const classes = ['Fresh', 'Rotten'];
+        const confidence = Math.max(...predictionData);
+        const predictionText = classes[predictionData.indexOf(confidence)] as 'Fresh' | 'Rotten';
 
-        if (result.isSpoiled) {
+        const finalResult: SpoilageResult = { prediction: predictionText, confidence };
+  
+        setSpoilageCheck(prev => ({ ...prev, result: finalResult, error: null }));
+  
+        if (finalResult.prediction === 'Rotten' && spoilageCheck.ingredient) {
+          const ingredientToUpdate = spoilageCheck.ingredient;
           toast({
-            title: "Item Spoiled",
-            description: `One ${ingredientToUpdate.name} has been moved to the discard pile.`,
-            variant: "destructive"
+              title: "Item Spoiled",
+              description: `One ${ingredientToUpdate.name} has been moved to the discard pile.`,
+              variant: "destructive"
           });
-          
+  
           setIngredients(prev => {
-            const ingredientIndex = prev.findIndex(ing => ing.name.toLowerCase() === ingredientToUpdate.name.toLowerCase());
-            if (ingredientIndex === -1) return prev;
-            
-            const currentIngredient = prev[ingredientIndex];
-            if (currentIngredient.quantity > 1) {
-              const updatedIngredients = [...prev];
-              updatedIngredients[ingredientIndex] = { ...currentIngredient, quantity: currentIngredient.quantity - 1 };
-              return updatedIngredients;
-            } else {
-              return prev.filter((_, index) => index !== ingredientIndex);
-            }
+              const ingredientIndex = prev.findIndex(ing => ing.name.toLowerCase() === ingredientToUpdate.name.toLowerCase());
+              if (ingredientIndex === -1) return prev;
+              
+              const currentIngredient = prev[ingredientIndex];
+              if (currentIngredient.quantity > 1) {
+                  const updatedIngredients = [...prev];
+                  updatedIngredients[ingredientIndex] = { ...currentIngredient, quantity: currentIngredient.quantity - 1 };
+                  return updatedIngredients;
+              } else {
+                  return prev.filter((_, index) => index !== ingredientIndex);
+              }
           });
-
+  
           setSpoiledCount(prev => ({
-            ...prev,
-            [ingredientToUpdate.name]: (prev[ingredientToUpdate.name] || 0) + 1
+              ...prev,
+              [ingredientToUpdate.name]: (prev[ingredientToUpdate.name] || 0) + 1
           }));
         }
       } catch (e: any) {
-        setSpoilageCheck(prev => ({ ...prev, result: null, error: e.message || 'An unknown error occurred.' }));
+        console.error("Spoilage prediction failed:", e);
+        const errorMessage = "Failed to analyze image. Please ensure the camera has a clear view.";
+        setSpoilageCheck(prev => ({ ...prev, result: null, error: errorMessage }));
+        toast({
+          variant: 'destructive',
+          title: 'Analysis Failed',
+          description: 'Could not perform spoilage check. Please try again.',
+        });
       }
     });
-  };
-
-  const handleCaptureAndScan = () => {
-    if (!videoRef.current || !canvasRef.current) return;
-    const video = videoRef.current;
-    const canvas = canvasRef.current;
-    canvas.width = video.videoWidth;
-    canvas.height = video.videoHeight;
-    const context = canvas.getContext('2d');
-    if(context){
-        context.drawImage(video, 0, 0, canvas.width, canvas.height);
-        const dataUri = canvas.toDataURL('image/jpeg');
-        onSpoilageCheck(dataUri);
-    }
   };
   
   const handleLanguageChange = (lang: string) => {
@@ -471,9 +538,48 @@ export default function FreshNCookPage() {
     });
   };
   
+  const handlePlanLanguageChange = (lang: string) => {
+    setPlanLanguage(lang);
+    setPlanAudioUrl(null);
+    if (!recipePlan) return;
+
+    startPlanTranslationTransition(async () => {
+        try {
+            const result = await handleTranslateRecipePlan(recipePlan, lang);
+            setTranslatedPlan(result);
+        } catch (e: any) {
+            toast({
+                variant: 'destructive',
+                title: 'Translation Failed',
+                description: e.message || 'An unknown error occurred.',
+            });
+            setTranslatedPlan(null);
+        }
+    });
+  };
+
+  const onGeneratePlanAudio = () => {
+    const planToUse = translatedPlan || recipePlan;
+    const langToUse = planLanguage;
+    if (!planToUse) return;
+
+    startPlanAudioGenerationTransition(async () => {
+        try {
+            const result = await handleGeneratePlanAudio(planToUse, langToUse);
+            setPlanAudioUrl(result.audioUrl);
+        } catch (e: any) {
+            toast({
+                variant: 'destructive',
+                title: 'Audio Generation Failed',
+                description: e.message || 'An unexpected response was received from the server.',
+            });
+        }
+    });
+  };
+
+
   const onFindDonations = () => {
     setCommunityHubState('loading');
-    setCommunityHubOpen(true);
     
     if (!navigator.geolocation) {
         setCommunityHubState('error');
@@ -497,14 +603,6 @@ export default function FreshNCookPage() {
   };
 
   const onOpenCommunityHub = () => {
-    if (!currentUser) {
-      toast({
-        title: 'Please Login',
-        description: 'You must be logged in to find donation centers.',
-        action: <Button onClick={() => router.push('/login')}>Login</Button>
-      });
-      return;
-    }
     // Reset state every time the hub is opened
     setCommunityHubState('prompt');
     setCommunityHubOpen(true);
@@ -562,10 +660,6 @@ export default function FreshNCookPage() {
                       </Button>
                     </div>
                   )}
-                  <Button onClick={() => router.push(currentUser ? '/profile' : '/login')} variant="outline">
-                    <User className="mr-2 h-4 w-4" />
-                    {currentUser ? 'Profile' : 'Login'}
-                  </Button>
               </div>
             </div>
           </div>
@@ -672,12 +766,12 @@ export default function FreshNCookPage() {
                                           </span>
                                           <Tooltip>
                                               <TooltipTrigger asChild>
-                                                  <button onClick={() => handleOpenSpoilageDialog(ingredient)} className="ml-2 rounded-full hover:bg-black/20 p-0.5">
+                                                  <button onClick={() => handleOpenSpoilageDialog(ingredient)} className="ml-2 rounded-full hover:bg-black/20 p-0.5" disabled={isModelLoading}>
                                                       <Microscope className="h-3 w-3" />
                                                   </button>
                                               </TooltipTrigger>
                                               <TooltipContent>
-                                                  <p>Check Freshness</p>
+                                                  <p>{isModelLoading ? "Scanner loading..." : "Check Freshness"}</p>
                                               </TooltipContent>
                                           </Tooltip>
                                           <button onClick={() => removeIngredient(ingredient.name)} className="ml-1 rounded-full hover:bg-black/20 p-0.5">
@@ -780,24 +874,57 @@ export default function FreshNCookPage() {
               <Card className="shadow-lg">
                   <CardHeader>
                       <CardTitle className="font-headline text-3xl flex items-center gap-3">
-                          <ClipboardCheck className="h-8 w-8 text-primary" />
-                          {recipePlan.recipeName}
+                          <Check className="h-8 w-8 text-primary bg-primary/10 rounded-full p-1.5" />
+                          {translatedPlan ? translatedPlan.recipeName : recipePlan.recipeName}
                       </CardTitle>
                   </CardHeader>
                   <CardContent className="space-y-6">
-                      <p className="text-lg text-muted-foreground italic">{recipePlan.description}</p>
+                      <p className="text-lg text-muted-foreground italic">{translatedPlan ? translatedPlan.description : recipePlan.description}</p>
                       
+                       <div className="my-4 p-4 bg-secondary rounded-lg">
+                          <h3 className="font-bold text-lg mb-4">Media Hub</h3>
+                          <div className="flex flex-col sm:flex-row gap-4">
+                              <div className="flex-1 space-y-2">
+                                 <div className="flex items-center gap-2">
+                                      <Select onValueChange={handlePlanLanguageChange} value={planLanguage}>
+                                          <SelectTrigger className="w-full">
+                                              <SelectValue placeholder="Select Language" />
+                                          </SelectTrigger>
+                                          <SelectContent>
+                                              <SelectItem value="en">English</SelectItem>
+                                              <SelectItem value="es">Spanish</SelectItem>
+                                              <SelectItem value="fr">French</SelectItem>
+                                              <SelectItem value="de">German</SelectItem>
+                                              <SelectItem value="it">Italian</SelectItem>
+                                              <SelectItem value="hi">Hindi</SelectItem>
+                                              <SelectItem value="bn">Bengali</SelectItem>
+                                          </SelectContent>
+                                      </Select>
+                                      <Button onClick={onGeneratePlanAudio} disabled={isGeneratingPlanAudio || isTranslatingPlan}>
+                                          {isTranslatingPlan ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : isGeneratingPlanAudio ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Mic className="mr-2 h-4 w-4" />}
+                                          Listen
+                                      </Button>
+                                 </div>
+                                 {planAudioUrl && (
+                                      <audio controls src={planAudioUrl} className="w-full">
+                                          Your browser does not support the audio element.
+                                      </audio>
+                                 )}
+                              </div>
+                          </div>
+                      </div>
+
                       <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
                           <div className="md:col-span-1">
                               <h3 className="font-bold text-xl mb-3 border-b pb-2">Ingredients</h3>
                               <ul className="list-disc list-inside space-y-1">
-                                  {recipePlan.ingredients.map((ing, i) => <li key={i}>{ing}</li>)}
+                                  {(translatedPlan ? translatedPlan.ingredients : recipePlan.ingredients).map((ing, i) => <li key={i}>{ing}</li>)}
                               </ul>
                           </div>
                           <div className="md:col-span-2">
                                <h3 className="font-bold text-xl mb-3 border-b pb-2">Cooking Steps</h3>
                                <div className="space-y-4">
-                                  {recipePlan.steps.map((step, i) => (
+                                  {(translatedPlan ? translatedPlan.steps : recipePlan.steps).map((step, i) => (
                                       <div key={i}>
                                           <h4 className="font-bold text-lg">{i + 1}. {step.stepTitle}</h4>
                                           <p className="pl-4 text-muted-foreground">{step.instructions}</p>
@@ -890,7 +1017,6 @@ export default function FreshNCookPage() {
                                           <SelectItem value="it">Italian</SelectItem>
                                           <SelectItem value="hi">Hindi</SelectItem>
                                           <SelectItem value="bn">Bengali</SelectItem>
-                                          <SelectItem value="ta">Tamil</SelectItem>
                                       </SelectContent>
                                   </Select>
                                   <Button onClick={onGenerateAudio} disabled={isGeneratingAudio || isTranslating}>
@@ -948,7 +1074,7 @@ export default function FreshNCookPage() {
                                   <div className="w-2/3 h-2/3 border-2 border-dashed border-white/50 rounded-lg"/>
                              </div>
                           </div>
-                          <Button onClick={handleCaptureAndScan} disabled={isCheckingSpoilage} className="w-full">
+                          <Button onClick={onSpoilageCheck} disabled={isCheckingSpoilage || isModelLoading} className="w-full">
                               {isCheckingSpoilage ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Camera className="mr-2 h-4 w-4" />}
                               {isCheckingSpoilage ? 'Analyzing...' : 'Scan Vegetable'}
                           </Button>
@@ -960,11 +1086,7 @@ export default function FreshNCookPage() {
                           <Video className="h-4 w-4" />
                           <AlertTitle>Camera Not Available</AlertTitle>
                           <AlertDescription>
-                              Camera access was denied or is not available. You can upload a photo instead.
-                              <Label htmlFor="spoilage-upload" className="mt-4 inline-block w-full text-center p-2 bg-primary text-primary-foreground rounded-md cursor-pointer hover:bg-primary/90">
-                                  Upload Photo
-                                  <Input id="spoilage-upload" type="file" className="hidden" onChange={handleSpoilageFileChange} accept="image/png, image/jpeg, image/webp" />
-                              </Label>
+                              Camera access was denied or is not available. Please try again.
                           </AlertDescription>
                       </Alert>
                   )}
@@ -983,34 +1105,16 @@ export default function FreshNCookPage() {
                       </Alert>
                   )}
                   {spoilageCheck.result && (
-                    <>
-                      {spoilageCheck.result.isVegetable === false ? (
-                         <Card className="border-amber-500 bg-amber-500/10">
-                            <CardHeader>
-                                <CardTitle className="flex items-center gap-2 text-amber-700">
-                                    Vegetable Not Detected
-                                </CardTitle>
-                            </CardHeader>
-                            <CardContent>
-                                <p>{spoilageCheck.result.reason}</p>
-                            </CardContent>
-                         </Card>
-                      ) : (
-                        <Card className={spoilageCheck.result.isSpoiled ? "border-destructive bg-destructive/10" : "border-green-500 bg-green-500/10"}>
-                            <CardHeader>
-                                <CardTitle className={`flex items-center gap-2 ${spoilageCheck.result.isSpoiled ? "text-destructive" : "text-green-700"}`}>
-                                    {spoilageCheck.result.isSpoiled ? 'Likely Spoiled' : 'Looks Fresh'}
-                                </CardTitle>
-                            </CardHeader>
-                            <CardContent className="space-y-2">
-                                <p><span className="font-semibold">Reason:</span> {spoilageCheck.result.reason}</p>
-                                {spoilageCheck.result.confidence !== null && spoilageCheck.result.confidence !== undefined && (
-                                  <p><span className="font-semibold">Confidence:</span> {Math.round(spoilageCheck.result.confidence * 100)}%</p>
-                                )}
-                            </CardContent>
-                        </Card>
-                      )}
-                    </>
+                      <Card className={spoilageCheck.result.prediction === 'Rotten' ? "border-destructive bg-destructive/10" : "border-green-500 bg-green-500/10"}>
+                          <CardHeader>
+                              <CardTitle className={`flex items-center gap-2 ${spoilageCheck.result.prediction === 'Rotten' ? "text-destructive" : "text-green-700"}`}>
+                                  {spoilageCheck.result.prediction === 'Rotten' ? 'Likely Rotten' : 'Looks Fresh'}
+                              </CardTitle>
+                          </CardHeader>
+                          <CardContent className="space-y-2">
+                              <p><span className="font-semibold">Confidence:</span> {Math.round(spoilageCheck.result.confidence * 100)}%</p>
+                          </CardContent>
+                      </Card>
                   )}
               </div>
           </DialogContent>
@@ -1061,8 +1165,7 @@ export default function FreshNCookPage() {
                             <LocationIcon type={location.type} />
                         </div>
                         <div className="flex-1">
-                          <CardTitle className="text-lg">{location.name}</CardTitle>
-                          <p className="text-sm text-muted-foreground">{location.address}</p>
+                          <CardTitle className="text-lg">{location.name}</CardTitle>                          <p className="text-sm text-muted-foreground">{location.address}</p>
                            <p className="text-sm text-primary font-medium mt-1">{location.phone}</p>
                         </div>
                       </CardHeader>
