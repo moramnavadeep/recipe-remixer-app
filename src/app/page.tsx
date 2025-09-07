@@ -132,6 +132,7 @@ export default function FreshNCookPage() {
 
   // Ref to hold the loaded TensorFlow.js model
   const modelRef = useRef<tf.LayersModel | null>(null);
+  const [isModelLoading, setIsModelLoading] = useState(true);
   
   useEffect(() => {
     const unsubscribe = onAuthStateChanged(auth, async (user) => {
@@ -145,8 +146,38 @@ export default function FreshNCookPage() {
     });
     return () => unsubscribe();
   }, [auth]);
+
+  // Effect to load the TensorFlow.js model once on component mount
+  useEffect(() => {
+    async function loadModel() {
+      try {
+        const loadedModel = await tf.loadLayersModel('/model_web/model.json');
+        modelRef.current = loadedModel;
+        console.log("Spoilage detection model loaded successfully.");
+        toast({ title: 'AI Model Ready', description: 'The freshness scanner is now available.' });
+      } catch (e) {
+        console.error("Fatal: Model loading failed.", e);
+        toast({
+            variant: 'destructive',
+            title: 'Scanner Unavailable',
+            description: 'The freshness detection model could not be loaded. Please refresh the page to try again.'
+        });
+      } finally {
+        setIsModelLoading(false);
+      }
+    }
+    loadModel();
+  }, [toast]);
   
   const handleOpenSpoilageDialog = (ingredient: Ingredient) => {
+    if (isModelLoading) {
+        toast({ title: 'Please Wait', description: 'The freshness scanner AI is still loading.' });
+        return;
+    }
+    if (!modelRef.current) {
+        toast({ variant: 'destructive', title: 'Scanner Not Ready', description: 'The AI model is not available. Please try refreshing the page.' });
+        return;
+    }
     setSpoilageCheck({ ingredient, result: null, error: null });
     setHasCameraPermission(null);
     setSpoilageDialogOpen(true);
@@ -389,31 +420,15 @@ export default function FreshNCookPage() {
   }
 
   const onSpoilageCheck = async () => {
-    if (!videoRef.current || !canvasRef.current) return;
+    if (!videoRef.current || !canvasRef.current || !modelRef.current) {
+        toast({ variant: 'destructive', title: 'Scanner Not Ready', description: 'The camera or AI model is not available.' });
+        return;
+    }
   
     setSpoilageCheck(prev => ({ ...prev, result: null, error: null }));
     startSpoilageCheckTransition(async () => {
-      let model: tf.LayersModel;
-  
-      // 1. Load the model, with specific error handling
       try {
-        if (!modelRef.current) {
-          toast({ title: 'Loading AI Model...', description: 'This may take a moment on the first scan.' });
-          model = await tf.loadLayersModel('/model_web/model.json');
-          modelRef.current = model;
-          toast({ title: 'Model Loaded!', description: 'Ready to scan.' });
-        }
-        model = modelRef.current;
-      } catch (e) {
-        console.error("Model loading failed:", e);
-        const errorMessage = "Failed to load AI model. Ensure model files in `public/model_web` are correct and not corrupted.";
-        setSpoilageCheck(prev => ({ ...prev, error: errorMessage }));
-        toast({ variant: 'destructive', title: 'Model Load Failed', description: "Could not load the spoilage detection model." });
-        return;
-      }
-  
-      // 2. Perform prediction, with its own error handling
-      try {
+        const model = modelRef.current!;
         const video = videoRef.current;
         const canvas = canvasRef.current;
         canvas.width = video.videoWidth;
@@ -423,8 +438,10 @@ export default function FreshNCookPage() {
         
         context.drawImage(video, 0, 0, canvas.width, canvas.height);
   
+        // Preprocess the image to match the model's input requirements.
         const tensor = tf.tidy(() => {
           let img = tf.browser.fromPixels(canvas);
+          // Resize to 128x128, normalize to [0, 1], and add a batch dimension.
           img = tf.image.resizeNearestNeighbor(img, [128, 128]);
           const normalized = img.toFloat().div(255.0);
           return normalized.expandDims();
@@ -433,9 +450,11 @@ export default function FreshNCookPage() {
         const prediction = model.predict(tensor) as tf.Tensor;
         const predictionData = await prediction.data();
         
+        // Clean up tensors to free memory.
         tensor.dispose();
         prediction.dispose();
   
+        // Assuming your model outputs probabilities for ['Fresh', 'Rotten']
         const confidence = Math.max(...predictionData);
         const resultIndex = predictionData.indexOf(confidence);
         const predictionText = resultIndex === 0 ? 'Fresh' : 'Rotten';
@@ -473,7 +492,7 @@ export default function FreshNCookPage() {
         }
       } catch (e: any) {
         console.error("Spoilage prediction failed:", e);
-        const errorMessage = "Failed to analyze image. Ensure model files are present in public/model_web/.";
+        const errorMessage = "Failed to analyze image. Please ensure the camera has a clear view.";
         setSpoilageCheck(prev => ({ ...prev, result: null, error: errorMessage }));
         toast({
           variant: 'destructive',
@@ -750,12 +769,12 @@ export default function FreshNCookPage() {
                                           </span>
                                           <Tooltip>
                                               <TooltipTrigger asChild>
-                                                  <button onClick={() => handleOpenSpoilageDialog(ingredient)} className="ml-2 rounded-full hover:bg-black/20 p-0.5">
+                                                  <button onClick={() => handleOpenSpoilageDialog(ingredient)} className="ml-2 rounded-full hover:bg-black/20 p-0.5" disabled={isModelLoading}>
                                                       <Microscope className="h-3 w-3" />
                                                   </button>
                                               </TooltipTrigger>
                                               <TooltipContent>
-                                                  <p>Check Freshness</p>
+                                                  <p>{isModelLoading ? "Scanner loading..." : "Check Freshness"}</p>
                                               </TooltipContent>
                                           </Tooltip>
                                           <button onClick={() => removeIngredient(ingredient.name)} className="ml-1 rounded-full hover:bg-black/20 p-0.5">
@@ -1149,8 +1168,7 @@ export default function FreshNCookPage() {
                             <LocationIcon type={location.type} />
                         </div>
                         <div className="flex-1">
-                          <CardTitle className="text-lg">{location.name}</CardTitle>
-                          <p className="text-sm text-muted-foreground">{location.address}</p>
+                          <CardTitle className="text-lg">{location.name}</CardTitle>                          <p className="text-sm text-muted-foreground">{location.address}</p>
                            <p className="text-sm text-primary font-medium mt-1">{location.phone}</p>
                         </div>
                       </CardHeader>
@@ -1165,3 +1183,5 @@ export default function FreshNCookPage() {
     </TooltipProvider>
   );
 }
+
+    
