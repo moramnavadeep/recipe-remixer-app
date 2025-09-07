@@ -151,12 +151,12 @@ export default function FreshNCookPage() {
         modelRef.current = loadedModel;
         console.log("Spoilage detection model loaded successfully.");
         toast({ title: 'AI Model Ready', description: 'The freshness scanner is now available.' });
-      } catch (e) {
+      } catch (e: any) {
         console.error("Fatal: Model loading failed.", e);
         toast({
             variant: 'destructive',
             title: 'Scanner Unavailable',
-            description: 'The freshness detection model could not be loaded. Ensure model files are present in public/model_web/ and are not corrupted. Please refresh the page to try again.'
+            description: `The freshness detection model could not be loaded. This is often due to corrupted model files. Please ensure the files in /public/model_web/ are correct and try refreshing the page. Error: ${e.message}`,
         });
       } finally {
         setIsModelLoading(false);
@@ -166,14 +166,6 @@ export default function FreshNCookPage() {
   }, [toast]);
   
   const handleOpenSpoilageDialog = (ingredient: Ingredient) => {
-    if (isModelLoading) {
-        toast({ title: 'Please Wait', description: 'The freshness scanner AI is still loading.' });
-        return;
-    }
-    if (!modelRef.current) {
-        toast({ variant: 'destructive', title: 'Scanner Not Ready', description: 'The AI model is not available. Please try refreshing the page.' });
-        return;
-    }
     setSpoilageCheck({ ingredient, result: null, error: null });
     setHasCameraPermission(null);
     setSpoilageDialogOpen(true);
@@ -201,50 +193,55 @@ export default function FreshNCookPage() {
   }, [favorites]);
 
   useEffect(() => {
+    if (!spoilageDialogOpen) {
+        return;
+    }
+    
     let stream: MediaStream | null = null;
-  
-    const enableCamera = async () => {
-      if (spoilageDialogOpen && hasCameraPermission === null) {
-        try {
-          if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+
+    const getCameraPermission = async () => {
+      try {
+        if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
             throw new Error("Camera not supported by this browser.");
-          }
-          // First, try to get the back camera
-          try {
-            stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' } });
-          } catch (error) {
-            console.log("Could not get environment camera, trying default", error);
-            // If that fails, fall back to any available camera
-            stream = await navigator.mediaDevices.getUserMedia({ video: true });
-          }
-  
-          if (videoRef.current) {
-            videoRef.current.srcObject = stream;
-          }
-          setHasCameraPermission(true);
-        } catch (error) {
-          console.error('Error accessing camera:', error);
-          setHasCameraPermission(false);
-          toast({
-            variant: 'destructive',
-            title: 'Camera Access Denied',
-            description: 'Please enable camera permissions in your browser settings.',
-          });
         }
+        
+        // Attempt to get the back camera first, fall back to any camera
+        try {
+            stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' } });
+        } catch (error) {
+            console.warn("Could not get environment camera, trying default", error);
+            stream = await navigator.mediaDevices.getUserMedia({ video: true });
+        }
+        
+        setHasCameraPermission(true);
+
+        if (videoRef.current) {
+          videoRef.current.srcObject = stream;
+        }
+
+      } catch (error) {
+        console.error('Error accessing camera:', error);
+        setHasCameraPermission(false);
+        toast({
+          variant: 'destructive',
+          title: 'Camera Access Denied',
+          description: 'Please enable camera permissions in your browser settings to use this app.',
+        });
       }
     };
-  
-    enableCamera();
-  
-    // Cleanup function to stop the camera stream when the dialog is closed
+
+    getCameraPermission();
+
     return () => {
+      // Cleanup function: stop camera stream when the dialog is closed.
       if (videoRef.current && videoRef.current.srcObject) {
-        const stream = videoRef.current.srcObject as MediaStream;
-        stream.getTracks().forEach(track => track.stop());
+        const currentStream = videoRef.current.srcObject as MediaStream;
+        currentStream.getTracks().forEach(track => track.stop());
         videoRef.current.srcObject = null;
       }
     };
-  }, [spoilageDialogOpen, hasCameraPermission, toast]);
+  }, [spoilageDialogOpen, toast]);
+
 
   const toggleFavorite = (recipe: Recipe) => {
     setFavorites(prev => {
@@ -314,7 +311,8 @@ export default function FreshNCookPage() {
         } else {
           setRecipes(result.recipes);
         }
-      } catch (e: any) {
+      } catch (e: any)
+{
         setError(e.message || 'An unknown error occurred during recipe suggestion.');
       }
     });
@@ -435,14 +433,14 @@ export default function FreshNCookPage() {
         });
   
         const prediction = model.predict(tensor) as tf.Tensor;
-        const predictionData = await prediction.data();
+        const predictionData = await prediction.data() as Float32Array;
         
         tensor.dispose();
         prediction.dispose();
   
         const classes = ['Fresh', 'Rotten'];
-        const confidence = Math.max(...Array.from(predictionData as Float32Array));
-        const predictionIndex = (predictionData as Float32Array).indexOf(confidence);
+        const confidence = Math.max(...predictionData);
+        const predictionIndex = predictionData.indexOf(confidence);
         const predictionText = classes[predictionIndex] as 'Fresh' | 'Rotten';
 
 
@@ -1051,8 +1049,15 @@ export default function FreshNCookPage() {
               <div className="space-y-4">
                   <canvas ref={canvasRef} className="hidden"></canvas>
                   
+                  <div className="w-full aspect-video bg-black rounded-md overflow-hidden relative">
+                      <video ref={videoRef} className="w-full h-full object-cover" autoPlay muted playsInline />
+                      {hasCameraPermission === true && <div className="absolute inset-0 bg-black/20 flex items-center justify-center">
+                          <div className="w-2/3 h-2/3 border-2 border-dashed border-white/50 rounded-lg"/>
+                      </div>}
+                  </div>
+                  
                   {hasCameraPermission === null && (
-                      <div className="flex flex-col items-center justify-center h-48">
+                      <div className="flex flex-col items-center justify-center h-full">
                           <Loader2 className="h-8 w-8 animate-spin text-muted-foreground"/>
                           <p className="mt-4 text-muted-foreground">Requesting camera access...</p>
                       </div>
@@ -1069,18 +1074,10 @@ export default function FreshNCookPage() {
                   )}
 
                   {hasCameraPermission === true && (
-                      <div className="flex flex-col items-center gap-4">
-                          <div className="w-full aspect-video bg-black rounded-md overflow-hidden relative">
-                             <video ref={videoRef} className="w-full h-full object-cover" autoPlay muted playsInline />
-                             <div className="absolute inset-0 bg-black/20 flex items-center justify-center">
-                                  <div className="w-2/3 h-2/3 border-2 border-dashed border-white/50 rounded-lg"/>
-                             </div>
-                          </div>
-                          <Button onClick={onSpoilageCheck} disabled={isCheckingSpoilage || isModelLoading} className="w-full">
-                              {isCheckingSpoilage ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Camera className="mr-2 h-4 w-4" />}
-                              {isCheckingSpoilage ? 'Analyzing...' : 'Scan Vegetable'}
-                          </Button>
-                      </div>
+                      <Button onClick={onSpoilageCheck} disabled={isCheckingSpoilage || isModelLoading} className="w-full">
+                          {isCheckingSpoilage ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Camera className="mr-2 h-4 w-4" />}
+                          {isCheckingSpoilage ? 'Analyzing...' : 'Scan Vegetable'}
+                      </Button>
                   )}
                   
                   {isCheckingSpoilage && !spoilageCheck.result && (
