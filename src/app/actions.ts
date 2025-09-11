@@ -1,4 +1,3 @@
-
 'use server';
 
 import { extractIngredients } from '@/ai/flows/extract-ingredients-from-receipt';

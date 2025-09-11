@@ -1,4 +1,3 @@
-
 'use client';
 
 import React, { useState, useTransition, ChangeEvent, useRef, useEffect } from 'react';
@@ -403,7 +402,7 @@ export default function FreshNCookPage() {
   }
 
   const onSpoilageCheck = async () => {
-    if (!videoRef.current || !canvasRef.current || !modelRef.current) {
+    if (!videoRef.current || !modelRef.current) {
         toast({ variant: 'destructive', title: 'Scanner Not Ready', description: 'The camera or AI model is not available.' });
         return;
     }
@@ -413,18 +412,12 @@ export default function FreshNCookPage() {
       try {
         const model = modelRef.current!;
         const video = videoRef.current;
-        const canvas = canvasRef.current;
-        canvas.width = video.videoWidth;
-        canvas.height = video.videoHeight;
-        const context = canvas.getContext('2d');
-        if (!context) throw new Error("Could not get canvas context.");
         
-        context.drawImage(video, 0, 0, canvas.width, canvas.height);
-  
         const tensor = tf.tidy(() => {
-          let img = tf.browser.fromPixels(canvas);
+          let img = tf.browser.fromPixels(video);
           img = tf.image.resizeNearestNeighbor(img, [128, 128]);
-          const normalized = img.toFloat().div(255.0);
+          // Normalize to [-1, 1]
+          const normalized = img.toFloat().div(127.5).sub(1);
           return normalized.expandDims();
         });
   
@@ -1169,5 +1162,3 @@ export default function FreshNCookPage() {
     </TooltipProvider>
   );
 }
-
-    
